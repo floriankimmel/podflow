@@ -115,7 +115,7 @@ var _ = Describe("Publish backend state sync", func() {
 
 		mu.Lock()
 		defer mu.Unlock()
-		var steps []string
+		steps := make([]string, 0, len(reports))
 		for _, r := range reports {
 			Expect(r.Path).Should(Equal("/episodes/9/steps"))
 			Expect(r.Status).Should(Equal("done"))

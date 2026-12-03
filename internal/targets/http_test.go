@@ -3,6 +3,7 @@ package targets_test
 import (
 	"net/http"
 	"net/http/httptest"
+
 	"github.com/floriankimmel/podflow/internal/targets"
 
 	. "github.com/onsi/ginkgo/v2"

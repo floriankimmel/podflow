@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
+
 	config "github.com/floriankimmel/podflow/internal/configuration"
 	"github.com/floriankimmel/podflow/internal/input"
-	"time"
 )
 
 const pauseStart = "PauseStart"

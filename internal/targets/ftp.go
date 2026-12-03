@@ -5,8 +5,9 @@ import (
 	"io"
 	"log"
 	"os"
-	config "github.com/floriankimmel/podflow/internal/configuration"
 	"time"
+
+	config "github.com/floriankimmel/podflow/internal/configuration"
 
 	"github.com/jlaffaye/ftp"
 )

@@ -40,7 +40,7 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		if s.workspaceKey == "" ||
 			subtle.ConstantTimeCompare([]byte(key), []byte(s.workspaceKey)) != 1 {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid workspace key"})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{errorKey: "invalid workspace key"})
 			return
 		}
 		next(w, r)
@@ -49,7 +49,7 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 
 func (s *Server) handleEpisodes(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{errorKey: "method not allowed"})
 		return
 	}
 	episodes, err := s.store.List()
@@ -80,7 +80,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	parts := strings.SplitN(rest, "/", 2)
 	number := parts[0]
 	if number == "" {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "episode number required"})
+		writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "episode number required"})
 		return
 	}
 	sub := ""
@@ -92,7 +92,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "" && r.Method == http.MethodGet:
 		ep, err := s.store.Get(number)
 		if errors.Is(err, ErrNotFound) {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "episode not found"})
+			writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "episode not found"})
 			return
 		}
 		if err != nil {
@@ -104,7 +104,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "" && r.Method == http.MethodDelete:
 		err := s.store.Delete(number)
 		if errors.Is(err, ErrNotFound) {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "episode not found"})
+			writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "episode not found"})
 			return
 		}
 		if err != nil {
@@ -116,7 +116,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "steps" && r.Method == http.MethodPost:
 		var report stepReport
 		if err := json.NewDecoder(r.Body).Decode(&report); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid json"})
 			return
 		}
 		meta := report.Metadata
@@ -124,7 +124,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 		ep, err := s.store.UpsertStep(meta, report.Step, report.Status)
 		if err != nil {
 			if errors.Is(err, ErrInvalidStatus) || strings.Contains(err.Error(), "required") {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: err.Error()})
 				return
 			}
 			serverError(w, err)
@@ -135,7 +135,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "metadata" && r.Method == http.MethodPost:
 		var meta Metadata
 		if err := json.NewDecoder(r.Body).Decode(&meta); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid json"})
 			return
 		}
 		meta.EpisodeNumber = number
@@ -147,7 +147,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, ep)
 
 	default:
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "not found"})
 	}
 }
 
@@ -159,5 +159,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func serverError(w http.ResponseWriter, err error) {
 	log.Printf("server error: %v", err)
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+	writeJSON(w, http.StatusInternalServerError, map[string]string{errorKey: "internal error"})
 }
+
+// errorKey is the JSON field carrying error messages in responses.
+const errorKey = "error"

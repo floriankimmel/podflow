@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	config "github.com/floriankimmel/podflow/internal/configuration"
 	"strings"
 	"time"
+
+	config "github.com/floriankimmel/podflow/internal/configuration"
 )
 
 type Result struct {
