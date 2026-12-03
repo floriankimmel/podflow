@@ -1,4 +1,3 @@
-
 package targets_test
 
 import (
@@ -7,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+
 	config "github.com/floriankimmel/podflow/internal/configuration"
 	"github.com/floriankimmel/podflow/internal/targets"
 

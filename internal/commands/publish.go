@@ -2,16 +2,17 @@ package cmd
 
 import (
 	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
 	"github.com/floriankimmel/podflow/internal/backend"
 	config "github.com/floriankimmel/podflow/internal/configuration"
 	"github.com/floriankimmel/podflow/internal/input"
 	"github.com/floriankimmel/podflow/internal/state"
 	"github.com/floriankimmel/podflow/internal/targets"
 	"github.com/floriankimmel/podflow/internal/targets/wordpress"
-	"path/filepath"
-	"strconv"
-	"strings"
-	"time"
 
 	"github.com/fatih/color"
 )

@@ -140,7 +140,7 @@ func main() {
 						state.StateFile{},
 						config.ConfigurationFile{},
 						dir,
-						)
+					)
 					if err != nil {
 						return cli.Exit("", 1)
 					}

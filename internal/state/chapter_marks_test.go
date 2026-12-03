@@ -1,8 +1,9 @@
 package state_test
 
 import (
-	"github.com/floriankimmel/podflow/internal/state"
 	"time"
+
+	"github.com/floriankimmel/podflow/internal/state"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

@@ -17,7 +17,7 @@ var _ = Describe("An episode's website post", func() {
 	var dir string
 	var post wordpress.Post
 	var saved []wordpress.IDs
-	save := func(ids wordpress.IDs) error { saved = append(saved, ids); return nil }
+	save := func(ids wordpress.IDs) error { saved = append(saved, ids); return nil } //nolint:unparam // matches required callback signature
 
 	BeforeEach(func() {
 		dir = GinkgoT().TempDir()

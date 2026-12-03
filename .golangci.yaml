@@ -1,28 +1,48 @@
+version: "2"
 run:
   concurrency: 2
-  timeout: 5m
-  go: "1.21.7"
-
 linters:
-  disable:
-    - containedctx
-    - contextcheck
-    - paralleltest
   enable:
-    - gofmt
     - goconst
-    - goimports
     - gosec
-    - gosimple
-    - govet
-    - ineffassign
     - misspell
     - nakedret
     - prealloc
     - staticcheck
-    - stylecheck
-    - typecheck
     - unconvert
-    - unused
     - unparam
-    - misspell
+  disable:
+    - containedctx
+    - contextcheck
+    - paralleltest
+  settings:
+    gosec:
+      excludes:
+        - G101 # "{{env.X}}" placeholders, not credentials
+        - G114 # backend ListenAndServe timeouts: behavior change, tracked in report
+        - G706 # startup log of port/db path from env
+  exclusions:
+    generated: lax
+    rules:
+      - path: _test\.go
+        linters:
+          - goconst
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

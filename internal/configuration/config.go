@@ -215,7 +215,7 @@ func ReplacePlaceholders(config Configuration, replacementValues ReplacementValu
 			replace(&config.Steps[i].Wordpress.ContentFile, replacementValues)
 		}
 
-		if SteadyHq(config.Steps[i].SteadyHq) != (SteadyHq{}) {
+		if config.Steps[i].SteadyHq != (SteadyHq{}) {
 			replace(&config.Steps[i].SteadyHq.Episode, replacementValues)
 			replace(&config.Steps[i].SteadyHq.Title, replacementValues)
 			replace(&config.Steps[i].SteadyHq.Image, replacementValues)
@@ -239,8 +239,8 @@ func ReplacePlaceholders(config Configuration, replacementValues ReplacementValu
 }
 
 func replace(replaceString *string, replacementValues ReplacementValues) {
-	*replaceString = strings.Replace(*replaceString, "{{folderName}}", replacementValues.FolderName, -1)
-	*replaceString = strings.Replace(*replaceString, "{{episodeNumber}}", replacementValues.EpisodeNumber, -1)
+	*replaceString = strings.ReplaceAll(*replaceString, "{{folderName}}", replacementValues.FolderName)
+	*replaceString = strings.ReplaceAll(*replaceString, "{{episodeNumber}}", replacementValues.EpisodeNumber)
 
 	ReplaceEnvVariable(replaceString)
 

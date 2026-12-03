@@ -1,9 +1,10 @@
 package config_test
 
 import (
+	"time"
+
 	config "github.com/floriankimmel/podflow/internal/configuration"
 	testData "github.com/floriankimmel/podflow/test/testdata"
-	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

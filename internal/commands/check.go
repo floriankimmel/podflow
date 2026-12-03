@@ -111,4 +111,3 @@ func absoluteIsNotEmpty(filePath string) bool {
 	}
 	return info.Size() > 0
 }
-

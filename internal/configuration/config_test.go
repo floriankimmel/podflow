@@ -3,6 +3,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+
 	config "github.com/floriankimmel/podflow/internal/configuration"
 	testData "github.com/floriankimmel/podflow/test/testdata"
 

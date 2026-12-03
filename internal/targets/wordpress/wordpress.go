@@ -134,8 +134,8 @@ func ScheduleEpisode(site Site, post Post, ids IDs, save func(IDs) error) (IDs, 
 		{"title", func() error {
 			return podlove(map[string]any{"title": fmt.Sprintf("LEP#%s - %s", post.EpisodeNumber, post.Title)})
 		}},
-		{"URL", func() error { return wp(map[string]any{"slug": post.EpisodeNumber}) }},
-		{"slug", func() error { return podlove(map[string]any{"slug": post.AudioSlug}) }},
+		{"URL", func() error { return wp(map[string]any{slugKey: post.EpisodeNumber}) }},
+		{"slug", func() error { return podlove(map[string]any{slugKey: post.AudioSlug}) }},
 		{"episode number", func() error { return podlove(map[string]any{"number": withoutLetters(post.EpisodeNumber)}) }},
 		{"show notes", func() error {
 			if content == "" {
@@ -172,3 +172,5 @@ func ScheduleEpisode(site Site, post Post, ids IDs, save func(IDs) error) (IDs, 
 	}
 	return ids, nil
 }
+
+const slugKey = "slug"
