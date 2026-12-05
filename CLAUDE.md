@@ -30,8 +30,9 @@ The dev shell is devbox (`devbox.json`, loaded by direnv). It pins Go 1.21.
 - Conventional Commits with a capitalised subject (`feat(desktop): Add …`),
   enforced by commitlint. Scopes in use: `desktop`, `backend`, `cli`,
   `openspec`, `go`, `ci`.
-- Pre-commit runs gitleaks, gofmt/goimports, golangci-lint and the Go tests.
-- CLI tests use Ginkgo/Gomega, not plain `testing` assertions (pre-commit hook
+- Lefthook (`lefthook.yml`) runs gitleaks, gofmt/goimports, go vet, golangci-lint
+  and the Go tests on pre-commit, and commitlint on commit-msg.
+- CLI tests use Ginkgo/Gomega, not plain `testing` assertions (lefthook command
   `no-go-testing`).
 - Code, comments and docs are in English. The desktop UI and the generated
   podcast content (prompts, shownotes) are in German.
