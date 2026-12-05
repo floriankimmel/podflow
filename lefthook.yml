@@ -1,0 +1,56 @@
+pre-commit:
+  commands:
+    trailing-whitespace:
+      run: |
+        for f in {staged_files}; do
+          [ -f "$f" ] && grep -Iq . "$f" || continue
+          perl -pi -e 's/[ \t]+(\r?\n)$/$1/; s/[ \t]+\z//' "$f"
+        done
+      stage_fixed: true
+    end-of-file-fixer:
+      run: |
+        for f in {staged_files}; do
+          [ -s "$f" ] && grep -Iq . "$f" || continue
+          perl -0777 -pi -e 's/\n*\z/\n/' "$f"
+        done
+      stage_fixed: true
+    check-yaml:
+      glob: "*.{yml,yaml}"
+      run: |
+        for f in {staged_files}; do yq eval 'true' "$f" > /dev/null || exit 1; done
+    check-added-large-files:
+      run: |
+        big=$(git diff --cached --name-only --diff-filter=A | while IFS= read -r f; do
+          [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 512000 ] && echo "$f"
+        done)
+        [ -z "$big" ] || { echo "files > 500KB: $big"; exit 1; }
+    gitleaks:
+      run: gitleaks git --staged --redact --no-banner
+    gofmt:
+      glob: "*.go"
+      run: gofmt -l -w {staged_files}
+      stage_fixed: true
+    goimports:
+      glob: "*.go"
+      run: goimports -w {staged_files}
+      stage_fixed: true
+    go-vet:
+      glob: "*.go"
+      run: go vet ./...
+    golangci-lint:
+      glob: "*.go"
+      run: golangci-lint run
+    no-go-testing:
+      glob: "*_test.go"
+      exclude: "{*_suite_test.go,backend/**}"
+      run: |
+        bad=$(grep -l 'testing\.T\b' {staged_files} || true)
+        [ -z "$bad" ] || { echo "use Ginkgo/Gomega, not plain testing: $bad"; exit 1; }
+    go-unit-tests:
+      glob: "*.go"
+      run: go test ./...
+
+commit-msg:
+  commands:
+    commitlint:
+      run: npx --yes -p @commitlint/cli -p @commitlint/config-conventional commitlint --edit {1}

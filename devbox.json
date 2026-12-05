@@ -5,7 +5,7 @@
     "git",
     "golangci-lint@latest",
     "goreleaser@latest",
-    "pre-commit@latest"
+    "lefthook@latest"
   ],
   "shell": {
     "init_hook": [],
