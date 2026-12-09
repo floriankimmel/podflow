@@ -22,6 +22,7 @@ headless in the episode folder. User-facing flow and setup are in `README.md`.
 | Settings, Keychain secrets, run environment | `Sources/Podflow/Services/SettingsStore.swift` |
 | Episode list (local + backend merge), create, delete | `Sources/Podflow/Services/EpisodeCatalog.swift` |
 | UI state: selection, active run, log, error banner | `Sources/Podflow/AppModel.swift` |
+| Remote log (`/events`, `make logs`), local log, crash reports | `Sources/Podflow/Services/EventReporter.swift` |
 | Sparkle updates | `Sources/Podflow/Updater.swift`, `Info.plist` (`SUFeedURL`, `SUPublicEDKey`) |
 
 ## Commands

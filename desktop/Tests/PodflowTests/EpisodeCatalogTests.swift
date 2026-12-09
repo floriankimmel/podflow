@@ -8,6 +8,8 @@ final class FakeBackend: BackendClientProtocol, @unchecked Sendable {
     var deleteError: Error?
     private(set) var putMetadataCalls: [(number: String, metadata: BackendMetadata)] = []
     private(set) var deleted: [String] = []
+    private(set) var events: [AppEvent] = []
+    var eventError: Error?
 
     func listEpisodes() async throws -> [BackendEpisode] {
         if let listError { throw listError }
@@ -17,6 +19,10 @@ final class FakeBackend: BackendClientProtocol, @unchecked Sendable {
     func deleteEpisode(number: String) async throws {
         if let deleteError { throw deleteError }
         deleted.append(number)
+    }
+    func postEvent(_ event: AppEvent) async throws {
+        if let eventError { throw eventError }
+        events.append(event)
     }
 }
 

@@ -22,6 +22,7 @@ protocol BackendClientProtocol: Sendable {
     func listEpisodes() async throws -> [BackendEpisode]
     func putMetadata(number: String, metadata: BackendMetadata) async throws
     func deleteEpisode(number: String) async throws
+    func postEvent(_ event: AppEvent) async throws
 }
 
 struct BackendMetadata: Codable, Sendable {
@@ -79,6 +80,11 @@ struct BackendClient: BackendClientProtocol {
         let encoded = number.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? number
         let body = try JSONEncoder().encode(metadata)
         _ = try await send(request(path: "/episodes/\(encoded)/metadata", method: "POST", body: body))
+    }
+
+    /// Remote log entry, see EventReporter.
+    func postEvent(_ event: AppEvent) async throws {
+        _ = try await send(request(path: "/events", method: "POST", body: try JSONEncoder().encode(event)))
     }
 
     /// Already gone counts as success.

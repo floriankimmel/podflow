@@ -12,6 +12,7 @@ struct PodflowApp: App {
                 .environmentObject(settings)
                 .environmentObject(model)
                 .frame(minWidth: 960, minHeight: 640)
+                .task { model.reportLaunch() }
         }
         .windowStyle(.automatic)
         .commands { CheckForUpdatesCommand(updater: updater) }

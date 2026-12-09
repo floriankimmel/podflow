@@ -30,14 +30,20 @@ final class AppModel: ObservableObject {
 
     private var pollTask: Task<Void, Never>?
     private var folderObserver: AnyCancellable?
+    private var secretsObserver: AnyCancellable?
+    private var launchReported = false
+    /// Remote log (backend `/events`, read with `make logs`) plus ~/Library/Logs/Podflow.
+    let reporter: EventReporter
 
     init(
         settings: SettingsStore,
         setup: ClaudeSetup = ClaudeSetup(),
-        backend: (() -> BackendClientProtocol?)? = nil
+        backend: (() -> BackendClientProtocol?)? = nil,
+        reporter: EventReporter = EventReporter()
     ) {
         self.settings = settings
         self.setup = setup
+        self.reporter = reporter
         let backend = backend ?? { [settings] in
             guard settings.isBackendConfigured else { return nil }
             return BackendClient(baseURL: settings.backendURL, workspaceKey: settings.workspaceKey)
@@ -55,6 +61,35 @@ final class AppModel: ObservableObject {
                 guard let self else { return }
                 self.useEpisodesFolder(self.settings.episodesFolderURL)
             }
+        secretsObserver = settings.$secrets
+            .sink { [reporter] secrets in
+                let values = Array(secrets.values)
+                Task { await reporter.setSecrets(values) }
+            }
+    }
+
+    // MARK: Remote log
+
+    /// Fire-and-forget: logging must never block or fail the UI.
+    func log(_ kind: String, _ level: AppEvent.Level = .info, episode: String? = nil,
+             message: String, detail: String? = nil) {
+        let client = backend()
+        Task { [reporter] in
+            await reporter.report(kind, level, episode: episode, message: message, detail: detail, client: client)
+        }
+    }
+
+    /// App start: report the launch, crash reports written since the last launch, and send
+    /// events that were queued while offline.
+    func reportLaunch() {
+        guard !launchReported else { return }
+        launchReported = true
+        let os = ProcessInfo.processInfo.operatingSystemVersionString
+        log("app_start", message: "Podflow gestartet (macOS \(os))")
+        var crashes = CrashReports()
+        for crash in crashes.new() {
+            log("crash", .error, message: "Absturz: \(crash.name)", detail: crash.text)
+        }
     }
 
     private let backend: () -> BackendClientProtocol?
@@ -102,7 +137,15 @@ final class AppModel: ObservableObject {
     // MARK: Episodes
 
     func createEpisode(number: String, title: String, type: EpisodeType, video: URL?, transcript: URL?) async throws {
-        try await catalog.create(number: number, title: title, type: type, video: video, transcript: transcript)
+        do {
+            try await catalog.create(number: number, title: title, type: type, video: video, transcript: transcript)
+            log("episode_created", episode: number,
+                message: "Episode angelegt: \(title) (\(type.rawValue), Video \(video?.lastPathComponent ?? "–"), Transkript \(transcript?.lastPathComponent ?? "–"))")
+        } catch {
+            log("episode_create_failed", .error, episode: number, message: error.localizedDescription,
+                detail: "Video: \(video?.path ?? "–")\nTranskript: \(transcript?.path ?? "–")")
+            throw error
+        }
         await refresh()
         selectedEpisodeNumber = number
     }
@@ -118,6 +161,7 @@ final class AppModel: ObservableObject {
             if selectedEpisodeNumber == episode.id { selectedEpisodeNumber = nil }
         } catch {
             lastError = "Episode konnte nicht gelöscht werden: \(error.localizedDescription)"
+            log("episode_delete_failed", .error, episode: episode.id, message: error.localizedDescription)
         }
         await refresh()
     }
@@ -150,16 +194,28 @@ final class AppModel: ObservableObject {
         runLog = []
         lastError = nil
         startPolling()
+        let started = Date()
+        log("run_start", episode: episode.id, message: "\(mode.rawValue) gestartet")
         do {
             _ = try await work { [weak self] line in
                 Task { @MainActor in self?.appendLog(line) }
             }
+            log("run_done", episode: episode.id,
+                message: "\(mode.rawValue) fertig nach \(Self.duration(since: started))")
         } catch {
             lastError = error.localizedDescription
+            log("run_failed", .error, episode: episode.id,
+                message: "\(mode.rawValue) fehlgeschlagen nach \(Self.duration(since: started)): \(error.localizedDescription)",
+                detail: runLog.suffix(200).joined(separator: "\n"))
         }
         stopPolling()
         activeRun = nil
         await refresh()
+    }
+
+    private static func duration(since start: Date) -> String {
+        let seconds = Int(Date().timeIntervalSince(start))
+        return seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min \(seconds % 60) s"
     }
 
     private func appendLog(_ line: String) {
