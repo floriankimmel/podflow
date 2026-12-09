@@ -2,43 +2,39 @@
 
 ## Why
 
-The Cover is square. Auphonic uses it as the artwork of the audio files, and
-for a video input it does not say what YouTube shows as the thumbnail. Its API
-has no field for a separate YouTube thumbnail (checked against
-`help/api/details.html`, `complex.html`, `update.html`, 2026-12-09). Today the
-hosts set the 16:9 thumbnail by hand in YouTube Studio after publishing, or
-live with whatever YouTube picks.
+The Cover is square, and Auphonic passes its Cover Image (API field `image`)
+on to YouTube as the video's thumbnail; checked on episode #393, 2026-12-09.
+YouTube therefore shows a square thumbnail. Auphonic has no separate
+thumbnail field (the YouTube service only offers `privacy` and `category`).
 
 ## What Changes
 
-- **New image in the Review**: a third image row, "YouTube-Thumbnail", next to
-  Cover and Featured image. It is optional: without it, publishing works as
-  today and YouTube keeps its own thumbnail.
-- **New publish step `youtube_thumbnail`** after `auphonic_publish`: once the
-  YouTube URL is known, it uploads the image with the YouTube Data API
-  (`thumbnails.set`). It is skipped when no thumbnail was picked.
-- **Google login in the app**: Settings get a "Mit YouTube verbinden" button
-  (OAuth 2.0 for installed apps, loopback redirect + PKCE). The refresh token
-  is stored in the Keychain. Before a publish run the app trades it for a
-  short-lived access token and passes it to the plugin as
-  `YOUTUBE_ACCESS_TOKEN`.
-- **Glossary**: new term **YouTube thumbnail** (16:9 image shown for the video
-  on YouTube); the Cover keeps "thumbnail" in its _Avoid_ list.
+- **New image in the Review**: a third, optional image row,
+  "YouTube-Thumbnail" (16:9), next to Cover and Featured image.
+- **`auphonic_cover` uploads the YouTube thumbnail** as Auphonic's Cover
+  Image when one was picked, otherwise the Cover as today.
+- The square Cover still goes to WordPress/Podlove (`poster`) through the
+  CLI, so the feed and the website keep it.
+- **Glossary**: new term **YouTube thumbnail**.
+
+## Trade-off (accepted 2026-12-09)
+
+Auphonic embeds the same image as artwork in the mp3/m4a files. With a
+thumbnail picked, that artwork is 16:9. Apps that use the feed image (Apple
+Podcasts, Spotify, Overcast) still show the square Cover; players that read
+the file artwork show the thumbnail.
 
 ## Out of Scope
 
-- Uploading the video to YouTube ourselves; Auphonic keeps doing that.
-- Setting title, description or tags through the YouTube API (Auphonic does).
+- The YouTube Data API and a Google login (dropped in favour of Auphonic).
 - Generating the thumbnail from the Cover or the video.
 - Changing the thumbnail of videos published before 1.6.
 
 ## Capabilities
 
 - `episode-review`: pick the YouTube thumbnail.
-- `episode-pipeline`: upload it after the video is on YouTube.
+- `episode-pipeline`: send it to Auphonic instead of the Cover.
 
 ## Impact
 
-- Desktop app and plugin only; no CLI or backend change.
-- A Google Cloud project with the YouTube Data API v3 and an OAuth client
-  ("Desktop app") is needed. See the open questions in `design.md`.
+Desktop app and plugin only; no CLI, backend or Google Cloud setup.
