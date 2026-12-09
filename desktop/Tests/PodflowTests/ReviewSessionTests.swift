@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import Podflow
 
@@ -132,5 +133,47 @@ final class ReviewSessionTests: XCTestCase {
         XCTAssertFalse(review.canPublish)
         XCTAssertEqual(review.publishHint, "Gerade läuft eine andere Episode.")
         XCTAssertNil(review.publishDecisions())
+    }
+
+    func testYouTubeThumbnailIsOptional() throws {
+        let review = session()
+        review.pickImage(try file("a.png"), as: .cover)
+        review.pickImage(try file("b.jpg"), as: .featured)
+        XCTAssertTrue(review.canPublish)
+
+        review.pickImage(try png("t.png", width: 1280, height: 720), as: .youtubeThumbnail)
+
+        XCTAssertEqual(onDisk().youtubeThumbnailFile, "youtube-thumbnail.png")
+        XCTAssertNil(review.youtubeThumbnailWarning)
+        XCTAssertTrue(review.canPublish)
+    }
+
+    func testTooLargeYouTubeThumbnailIsRefusedAndKeepsTheEarlierOne() throws {
+        let review = session()
+        review.pickImage(try png("t.png", width: 1280, height: 720), as: .youtubeThumbnail)
+        let large = root.appendingPathComponent("gross.jpg")
+        try Data(count: ReviewSession.maxThumbnailBytes + 1).write(to: large)
+
+        review.pickImage(large, as: .youtubeThumbnail)
+
+        XCTAssertEqual(review.saveError, "Das YouTube-Thumbnail darf höchstens 2 MB groß sein.")
+        XCTAssertEqual(onDisk().youtubeThumbnailFile, "youtube-thumbnail.png")
+    }
+
+    func testYouTubeThumbnailNotSixteenByNineIsKeptWithAWarning() throws {
+        let review = session()
+        review.pickImage(try png("q.png", width: 400, height: 400), as: .youtubeThumbnail)
+
+        XCTAssertEqual(review.draft.youtubeThumbnailFile, "youtube-thumbnail.png")
+        XCTAssertEqual(review.youtubeThumbnailWarning, "Kein 16:9-Format (400×400). YouTube empfiehlt 1280×720.")
+    }
+
+    private func png(_ name: String, width: Int, height: Int) throws -> URL {
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+                                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        let url = root.appendingPathComponent(name)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+        return url
     }
 }

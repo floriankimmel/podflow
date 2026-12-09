@@ -274,6 +274,8 @@ struct ReviewDraft: Equatable, Sendable {
     /// File names inside the episode folder, nil until picked.
     var coverFile: String?
     var featuredFile: String?
+    /// Optional; YouTube shows the Cover without it.
+    var youtubeThumbnailFile: String?
     /// Picked in the review; nil until the person changes the suggestion.
     var releaseDate: Date?
 

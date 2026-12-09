@@ -43,6 +43,7 @@ final class PluginContractTests: XCTestCase {
             XCTAssertTrue(skill.contains("`\(file)`"), "SKILL.md does not name \(file)")
         }
         XCTAssertTrue(skill.contains("`\(EpisodeFile.coverBase).`"), "SKILL.md does not look for the cover by its base name")
+        XCTAssertTrue(skill.contains("`\(EpisodeFile.youtubeThumbnailBase).`"), "SKILL.md does not look for the YouTube thumbnail by its base name")
     }
 
     func testRunEnvironmentMatchesWhatThePluginReads() throws {

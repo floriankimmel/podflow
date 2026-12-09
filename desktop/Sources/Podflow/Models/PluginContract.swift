@@ -42,9 +42,11 @@ enum EpisodeFile {
     /// Input of the CLI's `publish-episode`, written before a publish run.
     static let publishInput = "publish.json"
     static let runLog = "run.log"
-    /// Picked images: `<base>.<ext>`. The publish run looks for `cover.*`.
+    /// Picked images: `<base>.<ext>`. The publish run sends `youtube-thumbnail.*`
+    /// to Auphonic if there is one, else `cover.*`.
     static let coverBase = "cover"
     static let featuredBase = "wordpress"
+    static let youtubeThumbnailBase = "youtube-thumbnail"
 
     /// Files the plugin reads or writes by name.
     static let plugin = [state, transcript, shownotes, social, seo, factcheck]

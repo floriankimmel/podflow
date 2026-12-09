@@ -185,6 +185,7 @@ struct ReviewView: View {
                 default:
                     imageRow(title: "Cover", hint: "Erscheint in den Podcast-Apps und beim YouTube-Video.", file: session.draft.coverFile, slot: .cover)
                     imageRow(title: "Beitragsbild für die Website", hint: "Das Bild über dem Beitrag in WordPress.", file: session.draft.featuredFile, slot: .featured)
+                    imageRow(title: "YouTube-Thumbnail (optional)", hint: "16:9, höchstens 2 MB. Ohne Thumbnail zeigt YouTube das Cover.", file: session.draft.youtubeThumbnailFile, slot: .youtubeThumbnail, warning: session.youtubeThumbnailWarning)
                     DatePicker("Erscheint am", selection: $session.releaseDate, displayedComponents: [.date, .hourAndMinute])
                         .frame(maxWidth: 360)
                         .disabled(running)
@@ -212,7 +213,7 @@ struct ReviewView: View {
         }
     }
 
-    private func imageRow(title: String, hint: String, file: String?, slot: EpisodeStore.ImageSlot) -> some View {
+    private func imageRow(title: String, hint: String, file: String?, slot: EpisodeStore.ImageSlot, warning: String? = nil) -> some View {
         HStack(spacing: 12) {
             Group {
                 if let file, let image = NSImage(contentsOf: session.folder.appendingPathComponent(file)) {
@@ -228,6 +229,9 @@ struct ReviewView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 Text(hint).font(.caption).foregroundStyle(.secondary)
+                if let warning {
+                    Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                }
                 Button(file == nil ? "Bild auswählen …" : "Anderes Bild wählen …") {
                     pickingImage = slot
                     importerShown = true

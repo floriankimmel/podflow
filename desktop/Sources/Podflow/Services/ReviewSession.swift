@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 /// The review of one episode: what is shown and edited, when edits are saved,
 /// the picked images and release date, and whether publishing can start.
@@ -68,18 +69,38 @@ final class ReviewSession: ObservableObject {
     }
 
     /// Copies a picked image into the folder; it is saved right away.
+    /// YouTube refuses larger thumbnails.
+    static let maxThumbnailBytes = 2 * 1024 * 1024
+
     func pickImage(_ url: URL, as slot: EpisodeStore.ImageSlot) {
+        if slot == .youtubeThumbnail,
+           let bytes = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > Self.maxThumbnailBytes {
+            saveError = "Das YouTube-Thumbnail darf höchstens 2 MB groß sein."
+            return
+        }
         do {
             let name = try store.storeImage(url, as: slot, in: folder)
             // Already on disk: update the snapshot first so autosave skips it.
             switch slot {
             case .cover: saved.coverFile = name; draft.coverFile = name
             case .featured: saved.featuredFile = name; draft.featuredFile = name
+            case .youtubeThumbnail: saved.youtubeThumbnailFile = name; draft.youtubeThumbnailFile = name
             }
             saveError = nil
         } catch {
             imagePickFailed(error)
         }
+    }
+
+    /// Set when the picked YouTube thumbnail is not 16:9; it is still used.
+    var youtubeThumbnailWarning: String? {
+        guard let name = draft.youtubeThumbnailFile,
+              let source = CGImageSourceCreateWithURL(folder.appendingPathComponent(name) as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = props[kCGImagePropertyPixelWidth] as? Int,
+              let height = props[kCGImagePropertyPixelHeight] as? Int, height > 0 else { return nil }
+        guard abs(Double(width) / Double(height) - 16.0 / 9.0) > 0.02 else { return nil }
+        return "Kein 16:9-Format (\(width)×\(height)). YouTube empfiehlt 1280×720."
     }
 
     func imagePickFailed(_ error: Error) {

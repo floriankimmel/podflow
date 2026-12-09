@@ -77,7 +77,7 @@ bash auphonic.sh metadata <uuid> "$(bash seo.sh "YouTube Titel" seo.md)" .youtub
 `<uuid>` from `state.sh data auphonic_create uuid`. Fail if title or description is empty.
 
 ### `auphonic_cover`
-`auphonic.sh cover <uuid> "<cover file>"` with the file in this folder whose name starts with `cover.` (picked in the review). It becomes the artwork of the audio files and the YouTube video. Fail if there is no such file.
+`auphonic.sh cover <uuid> "<image file>"` with the file in this folder whose name starts with `youtube-thumbnail.` if there is one, else the one starting with `cover.` (both picked in the review). Auphonic uses it as the artwork of the audio files and as the YouTube thumbnail. Fail if neither exists.
 
 ### `auphonic_publish`
 `auphonic.sh ready <uuid>` first: the metadata and cover from the steps before change the production, and Auphonic publishes only after it has been processed again. Exit code `3` means still processing: call it again, up to 12 times. Exit code `1` is a failure. Then `auphonic.sh publish <uuid>` (a second call after a successful one does nothing), then `auphonic.sh wait <uuid>` (repeat on exit code `3`, up to 6 times). Then `auphonic.sh youtube-url <uuid> 540`; if it prints a URL, `state.sh put auphonic_publish youtubeUrl <url>`. Exit code `3` (no URL yet) is not a failure of this step.

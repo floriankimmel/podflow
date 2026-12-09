@@ -105,11 +105,15 @@ struct EpisodeStore {
         case cover
         /// WordPress featured image.
         case featured
+        /// Optional 16:9 image; sent to Auphonic instead of the cover, which
+        /// passes it to YouTube as the thumbnail.
+        case youtubeThumbnail
 
         var base: String {
             switch self {
             case .cover: return EpisodeFile.coverBase
             case .featured: return EpisodeFile.featuredBase
+            case .youtubeThumbnail: return EpisodeFile.youtubeThumbnailBase
             }
         }
     }
@@ -123,6 +127,7 @@ struct EpisodeStore {
             factcheck: readText(EpisodeFile.factcheck, in: folder),
             coverFile: imageName(base: EpisodeFile.coverBase, in: folder),
             featuredFile: imageName(base: EpisodeFile.featuredBase, in: folder),
+            youtubeThumbnailFile: imageName(base: EpisodeFile.youtubeThumbnailBase, in: folder),
             releaseDate: readReviewFile(in: folder).releaseDate
         )
     }
