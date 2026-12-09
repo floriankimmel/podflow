@@ -83,6 +83,10 @@ _Avoid_: poster (in prose; `poster` is the Podlove/WordPress config field that h
 The image shown above the episode's post on the website.
 _Avoid_: image, Beitragsbild (in code), wordpress image
 
+**YouTube thumbnail**:
+The optional 16:9 image YouTube shows for the episode's video. Sent to Auphonic in place of the Cover, which passes it on to YouTube; without it, YouTube shows the Cover.
+_Avoid_: thumbnail (alone), YouTube cover, poster
+
 ### Going public
 
 **Publish**:
