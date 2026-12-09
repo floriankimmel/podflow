@@ -126,19 +126,13 @@ struct ReviewView: View {
     private var seoTab: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Fokus-Keyword, Meta-Beschreibung und die YouTube-Texte werden automatisch eingetragen. Title Tag und Facebook-Texte bitte in WordPress einfügen.")
+                Text("Alle Texte werden beim Veröffentlichen automatisch in WordPress (Yoast) und bei YouTube eingetragen.")
                     .font(.callout).foregroundStyle(.secondary)
                 if session.draft.seo.isEmpty { emptyHint("Noch keine SEO-Texte vorhanden.") }
                 ForEach(session.draft.seo) { section in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(section.label).font(.headline)
-                            if section.isManual {
-                                Text("von Hand einfügen")
-                                    .font(.caption2)
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Theme.accent.opacity(0.2), in: Capsule())
-                            }
                             Spacer()
                             CopyButton(text: section.text)
                         }

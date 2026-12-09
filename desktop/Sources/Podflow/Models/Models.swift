@@ -258,11 +258,6 @@ struct SEOSection: Identifiable, Equatable, Sendable {
     var label: String
     var text: String
     var id: String { label }
-
-    /// The publish run cannot set this section; it is pasted into WordPress by hand.
-    var isManual: Bool {
-        SEOLabel.manual.contains(label)
-    }
 }
 
 /// Everything the review step shows and edits for one episode.

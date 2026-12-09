@@ -66,12 +66,10 @@ enum SEOLabel {
 
     static let all = [titleTag, metaDescription, focusKeywords, ogTitle, ogDescription,
                       youtubeTitle, youtubeDescription, youtubeTags]
-    /// Nothing sets these; they are pasted into WordPress by hand in the review.
-    static let manual = [titleTag, ogTitle, ogDescription]
     /// Read by the skill through `seo.sh` (checks and YouTube metadata).
     static let skill = [youtubeTitle, youtubeDescription, youtubeTags, metaDescription]
     /// Read by the podflow CLI for Yoast (`internal/targets/wordpress`).
-    static let cli = [metaDescription, focusKeywords]
+    static let cli = [metaDescription, focusKeywords, titleTag, ogTitle, ogDescription]
 }
 
 /// Environment variables of a run besides the secrets (`SettingsStore.Secret`,

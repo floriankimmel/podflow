@@ -119,7 +119,6 @@ final class EpisodeStoreTests: XCTestCase {
         XCTAssertEqual(draft.shownotes, "# Titel\n\nText")
         XCTAssertEqual(draft.posts, [SocialPost(platform: "Discord", text: "Kurz"), SocialPost(platform: "Instagram", text: "Lang #laufen")])
         XCTAssertEqual(draft.seo.map(\.label), ["Title Tag", "Meta-Description"])
-        XCTAssertEqual(draft.seo.map(\.isManual), [true, false])
         XCTAssertEqual(draft.factcheck, "# Faktencheck")
         XCTAssertFalse(draft.hasImages)
     }
