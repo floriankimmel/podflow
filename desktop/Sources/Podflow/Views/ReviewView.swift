@@ -21,7 +21,11 @@ struct ReviewView: View {
 
     @StateObject private var session: ReviewSession
     @State private var tab: Tab = .shownotes
-    @State private var pickingImage: EpisodeStore.ImageSlot?
+    // Two separate states on purpose: on dismiss, SwiftUI sets `isPresented` to false *before*
+    // it calls the completion handler. Deriving the binding from the slot cleared it too early,
+    // so the handler found no slot and dropped the chosen image.
+    @State private var pickingImage: EpisodeStore.ImageSlot = .cover
+    @State private var importerShown = false
 
     init(episode: Episode, folder: URL, store: EpisodeStore, releaseTime: String) {
         self.episode = episode
@@ -59,13 +63,17 @@ struct ReviewView: View {
         .onAppear { session.runStatus = runStatus }
         .onChange(of: runStatus) { session.runStatus = runStatus }
         .fileImporter(
-            isPresented: Binding(get: { pickingImage != nil }, set: { if !$0 { pickingImage = nil } }),
+            isPresented: $importerShown,
             allowedContentTypes: [.png, .jpeg]
         ) { result in
-            guard let slot = pickingImage, case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            session.pickImage(url, as: slot)
+            switch result {
+            case .success(let url):
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                session.pickImage(url, as: pickingImage)
+            case .failure(let failure):
+                session.imagePickFailed(failure)
+            }
         }
     }
 
@@ -220,8 +228,11 @@ struct ReviewView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 Text(hint).font(.caption).foregroundStyle(.secondary)
-                Button(file == nil ? "Bild auswählen …" : "Anderes Bild wählen …") { pickingImage = slot }
-                    .disabled(running)
+                Button(file == nil ? "Bild auswählen …" : "Anderes Bild wählen …") {
+                    pickingImage = slot
+                    importerShown = true
+                }
+                .disabled(running)
             }
         }
     }

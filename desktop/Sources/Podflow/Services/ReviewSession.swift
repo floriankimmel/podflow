@@ -78,8 +78,12 @@ final class ReviewSession: ObservableObject {
             }
             saveError = nil
         } catch {
-            saveError = "Bild konnte nicht übernommen werden: \(error.localizedDescription)"
+            imagePickFailed(error)
         }
+    }
+
+    func imagePickFailed(_ error: Error) {
+        saveError = "Bild konnte nicht übernommen werden: \(error.localizedDescription)"
     }
 
     /// The decisions the publish run needs, or nil while publishing is blocked.
