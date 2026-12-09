@@ -38,7 +38,7 @@ var _ = Describe("An episode's website post", func() {
 			CoverURL:          "http://files.example.test/data/371_grossglockner.png",
 			ChaptersFile:      write("chapters.txt", "00:01:01.517 Start\n00:10:00.000 Gipfel erreicht"),
 			SEO: wordpress.SEOTexts{
-				MetaDescription: "Laufen auf 3.798 Meter", FocusKeywords: "Glocknerlauf",
+				MetaDescription: "Laufen auf 3.798 Meter", FocusKeywords: " Glocknerlauf, Hochtour, Großglockner im Laufschritt",
 				TitleTag: "Großglockner – Folge 371", OGTitle: "Auf den Glockner", OGDescription: "Wie hoch ist zu hoch?",
 			},
 		}
