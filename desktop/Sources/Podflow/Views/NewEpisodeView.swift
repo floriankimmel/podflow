@@ -14,7 +14,11 @@ struct NewEpisodeView: View {
     @State private var type: EpisodeType = .zencastr
     @State private var video: URL?
     @State private var transcript: URL?
-    @State private var picking: Picking?
+    // Two separate states on purpose: on dismiss, SwiftUI sets `isPresented` to false *before*
+    // it calls the completion handler. Deriving the binding from `picking` cleared it too early,
+    // so the handler found no kind and dropped the chosen file.
+    @State private var picking: Picking = .video
+    @State private var importerShown = false
     @State private var error: String?
     @State private var creating = false
 
@@ -30,9 +34,9 @@ struct NewEpisodeView: View {
                 }
                 Text(type.hint).font(.caption).foregroundStyle(.secondary)
 
-                fileRow(label: "Fertiges Video", url: video) { picking = .video }
+                fileRow(label: "Fertiges Video", url: video) { pick(.video) }
                 if type == .zencastr {
-                    fileRow(label: "Transkript aus Zencastr", url: transcript) { picking = .transcript }
+                    fileRow(label: "Transkript aus Zencastr", url: transcript) { pick(.transcript) }
                 }
             }
             .formStyle(.grouped)
@@ -56,15 +60,24 @@ struct NewEpisodeView: View {
         .frame(width: 520)
         .onAppear { if number.isEmpty { number = model.nextEpisodeNumber } }
         .fileImporter(
-            isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),
+            isPresented: $importerShown,
             allowedContentTypes: picking == .video ? [.movie, .video, .mpeg4Movie, .quickTimeMovie] : [.plainText, .text, .data]
         ) { result in
-            guard let kind = picking, case .success(let url) = result else { return }
-            switch kind {
-            case .video: video = url
-            case .transcript: transcript = url
+            switch result {
+            case .success(let url):
+                switch picking {
+                case .video: video = url
+                case .transcript: transcript = url
+                }
+            case .failure(let failure):
+                error = failure.localizedDescription
             }
         }
+    }
+
+    private func pick(_ kind: Picking) {
+        picking = kind
+        importerShown = true
     }
 
     private func fileRow(label: String, url: URL?, pick: @escaping () -> Void) -> some View {
