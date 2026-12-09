@@ -37,7 +37,10 @@ var _ = Describe("An episode's website post", func() {
 			FeaturedImageFile: write("featured.png", "png"),
 			CoverURL:          "http://files.example.test/data/371_grossglockner.png",
 			ChaptersFile:      write("chapters.txt", "00:01:01.517 Start\n00:10:00.000 Gipfel erreicht"),
-			SEO:               wordpress.SEOTexts{MetaDescription: "Laufen auf 3.798 Meter", FocusKeywords: "Glocknerlauf"},
+			SEO: wordpress.SEOTexts{
+				MetaDescription: "Laufen auf 3.798 Meter", FocusKeywords: "Glocknerlauf",
+				TitleTag: "Großglockner – Folge 371", OGTitle: "Auf den Glockner", OGDescription: "Wie hoch ist zu hoch?",
+			},
 		}
 	})
 
@@ -69,8 +72,11 @@ var _ = Describe("An episode's website post", func() {
 		Expect(server.Field(wp, "featured_media")).To(Equal("3"))
 		Expect(server.Field(wp, "content")).To(ContainSubstring("Folge 371"))
 		Expect(server.Field(wp, "meta")).To(Equal(map[string]any{
-			"_yoast_wpseo_focuskw":  "Glocknerlauf",
-			"_yoast_wpseo_metadesc": "Laufen auf 3.798 Meter",
+			"_yoast_wpseo_focuskw":               "Glocknerlauf",
+			"_yoast_wpseo_metadesc":              "Laufen auf 3.798 Meter",
+			"_yoast_wpseo_title":                 "Großglockner – Folge 371",
+			"_yoast_wpseo_opengraph-title":       "Auf den Glockner",
+			"_yoast_wpseo_opengraph-description": "Wie hoch ist zu hoch?",
 		}))
 
 		chapters := server.Requests(server.ChaptersPath())
@@ -92,6 +98,14 @@ var _ = Describe("An episode's website post", func() {
 		Expect(server.Requests(server.CreatePath())).To(BeEmpty())
 		Expect(server.Requests("/wp-json/wp/v2/media")).To(BeEmpty())
 		Expect(saved).To(BeEmpty())
+	})
+
+	It("sends only the SEO texts that are set", func() {
+		post.SEO = wordpress.SEOTexts{OGTitle: "Nur OG"}
+		_, err := wordpress.ScheduleEpisode(site(), post, wordpress.IDs{}, save)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(server.Field(server.PostPath(), "meta")).To(Equal(map[string]any{"_yoast_wpseo_opengraph-title": "Nur OG"}))
 	})
 
 	It("skips SEO settings and summary without SEO texts", func() {
@@ -130,7 +144,7 @@ var _ = Describe("An episode's website post", func() {
 		}, "Großglockner", "371", "2026-11-27 09:00:00")
 
 		Expect(err).ToNot(HaveOccurred())
-		Expect(post.SEO).To(Equal(wordpress.SEOTexts{MetaDescription: "Beschreibung"}))
+		Expect(post.SEO).To(Equal(wordpress.SEOTexts{MetaDescription: "Beschreibung", OGTitle: "Titel"}))
 		Expect(post.AudioSlug).To(Equal("371_grossglockner"))
 		Expect(post.CoverURL).To(Equal("http://cover"))
 	})

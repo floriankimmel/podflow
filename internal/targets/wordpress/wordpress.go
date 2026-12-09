@@ -38,6 +38,27 @@ type Post struct {
 type SEOTexts struct {
 	MetaDescription string
 	FocusKeywords   string
+	TitleTag        string
+	OGTitle         string
+	OGDescription   string
+}
+
+// yoastMeta maps the non-empty texts to Yoast's post meta keys. Empty texts
+// are left out, so they never clear what someone typed in WordPress.
+func (s SEOTexts) yoastMeta() map[string]string {
+	meta := map[string]string{}
+	for key, value := range map[string]string{
+		"_yoast_wpseo_focuskw":               s.FocusKeywords,
+		"_yoast_wpseo_metadesc":              s.MetaDescription,
+		"_yoast_wpseo_title":                 s.TitleTag,
+		"_yoast_wpseo_opengraph-title":       s.OGTitle,
+		"_yoast_wpseo_opengraph-description": s.OGDescription,
+	} {
+		if value != "" {
+			meta[key] = value
+		}
+	}
+	return meta
 }
 
 // IDs are what ScheduleEpisode creates. Passing them back in resumes a run
@@ -70,6 +91,9 @@ func NewPost(cfg config.Wordpress, title, episodeNumber, releaseDate string) (Po
 		post.SEO = SEOTexts{
 			MetaDescription: sections["Meta-Description"],
 			FocusKeywords:   sections["Focus Keywords"],
+			TitleTag:        sections["Title Tag"],
+			OGTitle:         sections["Facebook OG Title"],
+			OGDescription:   sections["Facebook OG Description"],
 		}
 	}
 	return post, nil
@@ -149,13 +173,11 @@ func ScheduleEpisode(site Site, post Post, ids IDs, save func(IDs) error) (IDs, 
 		{"assets", func() error { return api.enableAssets(ids.PodloveID, audioAssetIDs...) }},
 		{"chapter markers", func() error { return api.putChapters(ids.PodloveID, chapters) }},
 		{"SEO settings", func() error {
-			if post.SEO.FocusKeywords == "" && post.SEO.MetaDescription == "" {
+			meta := post.SEO.yoastMeta()
+			if len(meta) == 0 {
 				return nil
 			}
-			return wp(map[string]any{"meta": map[string]string{
-				"_yoast_wpseo_focuskw":  post.SEO.FocusKeywords,
-				"_yoast_wpseo_metadesc": post.SEO.MetaDescription,
-			}})
+			return wp(map[string]any{"meta": meta})
 		}},
 		{"summary", func() error {
 			if post.SEO.MetaDescription == "" {
