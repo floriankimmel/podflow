@@ -310,3 +310,60 @@ func TestStepReportContract(t *testing.T) {
 		t.Fatalf("stored = %+v", ep)
 	}
 }
+
+func TestEventsRoundTrip(t *testing.T) {
+	s := newTestServer(t)
+	if rec := request(t, s, http.MethodPost, "/events", "", map[string]string{"kind": "app_start"}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("no key = %d, want 401", rec.Code)
+	}
+	if rec := request(t, s, http.MethodPost, "/events", testKey, map[string]string{"level": "info"}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing kind = %d, want 400", rec.Code)
+	}
+	if rec := request(t, s, http.MethodPost, "/events", testKey, map[string]string{"kind": "x", "level": "fatal"}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad level = %d, want 400", rec.Code)
+	}
+	for _, e := range []map[string]string{
+		{"kind": "app_start", "host": "mac-a", "appVersion": "1.5.0"},
+		{"kind": "run_failed", "level": "error", "host": "mac-b", "episode": "393", "message": "Auphonic 401", "detail": "log tail"},
+		{"kind": "run_done", "host": "mac-b", "episode": "393", "time": "2001-01-01T00:00:00Z"},
+	} {
+		if rec := request(t, s, http.MethodPost, "/events", testKey, e); rec.Code != http.StatusOK {
+			t.Fatalf("post %v = %d %s", e, rec.Code, rec.Body.String())
+		}
+	}
+
+	var all []Event
+	rec := request(t, s, http.MethodGet, "/events", testKey, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil {
+		t.Fatal(err)
+	}
+	// The event with a time older than the retention is stored and then pruned.
+	if len(all) != 2 || all[0].Kind != "run_failed" || all[1].Kind != "app_start" {
+		t.Fatalf("list = %+v", all)
+	}
+	if all[0].Detail != "log tail" || all[0].Episode != "393" || all[0].Time == "" {
+		t.Fatalf("stored event = %+v", all[0])
+	}
+
+	var errs []Event
+	rec = request(t, s, http.MethodGet, "/events?level=error&episode=393", testKey, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &errs); err != nil {
+		t.Fatal(err)
+	}
+	if len(errs) != 1 || errs[0].Message != "Auphonic 401" {
+		t.Fatalf("filtered = %+v", errs)
+	}
+}
+
+func TestEventDetailTruncated(t *testing.T) {
+	s := newTestServer(t)
+	long := string(bytes.Repeat([]byte("x"), maxEventDetail+10))
+	rec := request(t, s, http.MethodPost, "/events", testKey, map[string]string{"kind": "crash", "level": "error", "detail": long})
+	var e Event
+	if err := json.Unmarshal(rec.Body.Bytes(), &e); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.Detail) > maxEventDetail+32 {
+		t.Fatalf("detail not truncated: %d", len(e.Detail))
+	}
+}

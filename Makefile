@@ -15,3 +15,6 @@ test: build
 # Backend to the Pi "withalm" (https://podflow.withalm-pi.cc). PI_HOST=... to override.
 deploy-backend:
 	./backend/deploy.sh
+
+logs: ## Remote log of the desktop apps (ARGS="-e" errors with detail)
+	@scripts/logs.sh $(ARGS)

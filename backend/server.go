@@ -20,6 +20,7 @@ func NewServer(store *Store, workspaceKey string) *Server {
 	s.mux.HandleFunc("/health", s.handleHealth)
 	s.mux.HandleFunc("/episodes", s.auth(s.handleEpisodes))
 	s.mux.HandleFunc("/episodes/", s.auth(s.handleEpisode))
+	s.mux.HandleFunc("/events", s.auth(s.handleEvents))
 	return s
 }
 

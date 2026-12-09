@@ -87,10 +87,14 @@ func (s *Store) migrate() error {
 		return err
 	}
 	if legacy {
-		return s.migrateFromSlugIdentity()
+		if err := s.migrateFromSlugIdentity(); err != nil {
+			return err
+		}
+		_, err = s.db.Exec(eventsSchema)
+		return err
 	}
 	// The content table held shared text artifacts nobody wrote; drop it.
-	_, err = s.db.Exec(schema + `DROP TABLE IF EXISTS content;`)
+	_, err = s.db.Exec(schema + eventsSchema + `DROP TABLE IF EXISTS content;`)
 	return err
 }
 
