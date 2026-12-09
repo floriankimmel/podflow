@@ -2,8 +2,8 @@
 
 ## 1. Decide and verify
 
-- [ ] 1.1 Decide the OAuth consent screen mode (open question 1 in `design.md`); the other questions are decided.
-- [ ] 1.2 Set up the Google Cloud project: YouTube Data API v3, OAuth client "Desktop app", consent screen.
+- [x] 1.1 Decide the open questions in `design.md` (Testing mode, shared Gmail account, non-blocking, after upload).
+- [ ] 1.2 Set up the Google Cloud project by hand with the shared account: YouTube Data API v3; consent screen External + Testing, shared account as test user, scope `youtube.upload`; OAuth client "Desktop app". Client secret into the Keychain, not the repo.
 - [ ] 1.3 Verify by hand with a test token: `thumbnails.set` with scope `youtube.upload` on a fresh Auphonic upload, how soon after the upload it works, and that the channel is verified for custom thumbnails.
 
 ## 2. Plugin
@@ -16,7 +16,7 @@
 
 - [ ] 3.1 `ImageSlot.youtubeThumbnail`, draft field, third image row in `ReviewView` with size check and 16:9 warning.
 - [ ] 3.2 OAuth login in Settings (loopback + PKCE), refresh token in the Keychain, disconnect button.
-- [ ] 3.3 Fetch an access token before a publish run and pass `YOUTUBE_ACCESS_TOKEN`; keep it out of logs.
+- [ ] 3.3 Handle an expired login (`invalid_grant`): hint and "Neu verbinden" in the Review, run without token. Fetch an access token before a publish run and pass `YOUTUBE_ACCESS_TOKEN`; keep it out of logs.
 - [ ] 3.4 Tests: `ReviewSession` image slot, token never in `run.log`.
 
 ## 4. Docs and release

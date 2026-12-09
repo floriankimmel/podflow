@@ -43,6 +43,17 @@ YouTube accepts JPG/PNG/GIF/BMP up to 2 MB; 1280×720 is recommended, 16:9.
   (`SettingsStore`); never logged, never in `run.log` or the remote log.
 - Access token fetched right before a publish run, passed only as env.
 
+## Expired login
+
+Google answers the token refresh with `invalid_grant` once the 7 days are
+over. Then the app:
+- marks YouTube as not connected in Settings and deletes the refresh token;
+- shows "YouTube-Verbindung abgelaufen, bitte neu verbinden" next to the
+  thumbnail row in the Review, before the host presses Publish;
+- still starts the publish run without `YOUTUBE_ACCESS_TOKEN`, so
+  `youtube_thumbnail` fails alone and the rest goes out.
+A "Neu verbinden" button in the Review saves the trip to Settings.
+
 ## Contract changes
 
 - `PluginContract.swift`: step id `youtube_thumbnail`, file base
@@ -54,11 +65,12 @@ YouTube accepts JPG/PNG/GIF/BMP up to 2 MB; 1280×720 is recommended, 16:9.
 
 ## Open questions
 
-1. **OAuth consent screen**: an app in "Testing" mode issues refresh tokens
-   that expire after 7 days, and `youtube.upload` is a sensitive scope that
-   needs Google verification to leave Testing. Options: live with weekly
-   re-login, go through verification, or use an Internal (Workspace) app if
-   the channel belongs to a Workspace account. Decide before building.
+1. **OAuth consent screen** (decided 2026-12-09): Testing mode. The shared
+   account is Gmail, so Internal is impossible, and verification is not worth
+   it. Audience External, publishing status Testing, the shared account as the
+   only test user. Refresh tokens expire after 7 days, so with weekly
+   episodes nearly every publish needs a new login. The app must handle this
+   (see "Expired login").
 2. **Which account** (decided 2026-12-09): one shared Google account that
    manages the channel. Each host logs in with it once on their own Mac; each
    app keeps its own refresh token in its Keychain. Nothing goes through the
