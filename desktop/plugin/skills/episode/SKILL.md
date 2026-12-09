@@ -80,7 +80,7 @@ bash auphonic.sh metadata <uuid> "$(bash seo.sh "YouTube Titel" seo.md)" .youtub
 `auphonic.sh cover <uuid> "<cover file>"` with the file in this folder whose name starts with `cover.` (picked in the review). It becomes the artwork of the audio files and the YouTube video. Fail if there is no such file.
 
 ### `auphonic_publish`
-`auphonic.sh publish <uuid>` (a second call after a successful one does nothing), then `auphonic.sh wait <uuid>` (repeat on exit code `3`, up to 6 times). Then `auphonic.sh youtube-url <uuid> 540`; if it prints a URL, `state.sh put auphonic_publish youtubeUrl <url>`. Exit code `3` (no URL yet) is not a failure of this step.
+`auphonic.sh ready <uuid>` first: the metadata and cover from the steps before change the production, and Auphonic publishes only after it has been processed again. Exit code `3` means still processing: call it again, up to 12 times. Exit code `1` is a failure. Then `auphonic.sh publish <uuid>` (a second call after a successful one does nothing), then `auphonic.sh wait <uuid>` (repeat on exit code `3`, up to 6 times). Then `auphonic.sh youtube-url <uuid> 540`; if it prints a URL, `state.sh put auphonic_publish youtubeUrl <url>`. Exit code `3` (no URL yet) is not a failure of this step.
 
 ### `shownotes_youtube_link`
 If no YouTube URL is stored yet (`state.sh data auphonic_publish youtubeUrl` is empty), call `auphonic.sh youtube-url <uuid> 540` up to 3 times and store the URL once it appears. If there is still none, fail the step with "YouTube-Link noch nicht verfügbar, später erneut versuchen": WordPress must not be scheduled without it, and a retry picks up here.

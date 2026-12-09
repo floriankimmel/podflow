@@ -10,6 +10,8 @@
 #   auphonic.sh transcript <uuid> <out-file>       download the speech-recognition transcript (txt)
 #   auphonic.sh metadata <uuid> <title> <summary-file> <tags-csv>
 #   auphonic.sh cover <uuid> <image-file>           set the cover (artwork of audio files and YouTube video)
+#   auphonic.sh ready <uuid> [max-seconds]         before publish: restart processing if metadata/cover changed the
+#                                                  production (status 15), then wait; exit 0 done, 3 running, 1 error
 #   auphonic.sh publish <uuid>                     release the held production (once: a second call does nothing)
 #   auphonic.sh youtube-url <uuid> [max-seconds]   print the YouTube URL once released; with max-seconds poll
 #                                                  for it, exit 3 when it is still missing
@@ -58,7 +60,7 @@ api() {
 POLL="${AUPHONIC_POLL_SECONDS:-20}"
 
 cmd="${1:-}"
-[ -n "$cmd" ] || { sed -n '2,23p' "$0" >&2; exit 2; }
+[ -n "$cmd" ] || { sed -n '2,25p' "$0" >&2; exit 2; }
 shift
 auth
 
@@ -160,6 +162,17 @@ case "$cmd" in
     [ -f "$file" ] || { echo "auphonic: no such file: $file" >&2; exit 2; }
     api POST "/api/production/${uuid}/upload.json" --form "image=@\"${file}\"" | jq -er '.data.uuid' > /dev/null
     echo "cover uploaded"
+    ;;
+
+  ready)
+    # Auphonic publishes only in status 3 (Done). Changing metadata or the
+    # cover of a held production moves it to 15 (Production Changed), and
+    # only a new processing run brings it back to Done.
+    uuid="$1"; max="${2:-540}"
+    if [ -f ".auphonic-published-${uuid}" ]; then echo "already published"; exit 0; fi
+    status="$(api GET "/api/production/${uuid}.json" | jq -r '.data.status')"
+    if [ "$status" = "15" ]; then api POST "/api/production/${uuid}/start.json" > /dev/null; fi
+    exec bash "$0" wait "$uuid" "$max"
     ;;
 
   publish)

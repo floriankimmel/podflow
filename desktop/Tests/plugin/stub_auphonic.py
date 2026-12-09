@@ -29,9 +29,14 @@ class Handler(BaseHTTPRequestHandler):
                  {"format": "transcript", "ending": "txt", "download_url": f"http://127.0.0.1:{PORT}/dl/t.txt"}]
         services = [{"type": "youtube", "result_urls": ["https://www.youtube.com/watch?v=abc123"]}] if state["published"] else []
         return {"uuid": "UUID1", "status": state["status"],
-                "status_string": {0: "File Upload", 3: "Done", 4: "Audio Processing"}.get(state["status"], "?"),
+                "status_string": {0: "File Upload", 3: "Done", 4: "Audio Processing", 15: "Production Changed"}.get(state["status"], "?"),
                 "error_message": "", "output_files": files, "outgoing_services": services,
                 "metadata": state["metadata"]}
+
+    def _changed(self):
+        # Like Auphonic: changing a processed production needs a new run before publishing.
+        if state["status"] == 3:
+            state["status"] = 15
 
     def do_GET(self):
         self._record("")
@@ -57,14 +62,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/production/UUID1/upload.json":
             if b"slow" in raw:
                 time.sleep(3)
+            self._changed()
             return self._send(200, {"uuid": "UUID1"})
         if self.path == "/api/production/UUID1/start.json":
             state["status"], state["polls"] = 4, 0
             return self._send(200, self._details())
         if self.path == "/api/production/UUID1.json":
             state["metadata"] = body.get("metadata", {})
+            self._changed()
             return self._send(200, self._details())
         if self.path == "/api/production/UUID1/publish.json":
+            if state["status"] != 3:
+                return self._send(400, {"error": "Publishing is only allowed when the production status is 'Done'"})
             state["published"] = True
             return self._send(200, self._details())
         self._send(404, {})
