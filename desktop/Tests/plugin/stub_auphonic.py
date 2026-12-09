@@ -30,6 +30,7 @@ class Handler(BaseHTTPRequestHandler):
         services = [{"type": "youtube", "result_urls": ["https://www.youtube.com/watch?v=abc123"]}] if state["published"] else []
         return {"uuid": "UUID1", "status": state["status"],
                 "status_string": {0: "File Upload", 3: "Done", 4: "Audio Processing", 15: "Production Changed"}.get(state["status"], "?"),
+                "in_review": state["status"] in (3, 15) and not state["published"],
                 "error_message": "", "output_files": files, "outgoing_services": services,
                 "metadata": state["metadata"]}
 
@@ -75,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
             if state["status"] != 3:
                 return self._send(400, {"error": "Publishing is only allowed when the production status is 'Done'"})
             state["published"] = True
-            return self._send(200, self._details())
+            return self._send(200, {})  # like Auphonic: no status in the reply
         self._send(404, {})
 
 

@@ -176,11 +176,21 @@ case "$cmd" in
     ;;
 
   publish)
-    # Releasing twice fails at Auphonic; a retry after a successful call skips it.
-    marker=".auphonic-published-$1"
+    # Releasing twice fails at Auphonic. A retry skips it after a successful
+    # call, also when the marker is missing: a released production is no
+    # longer in review. The publish reply has no status, so HTTP 2xx is success.
+    uuid="$1"; marker=".auphonic-published-${uuid}"
     if [ -f "$marker" ]; then echo "already published"; exit 0; fi
-    api POST "/api/production/$1/publish.json" | jq -er '.data.status_string'
+    json="$(api GET "/api/production/${uuid}.json")"
+    if [ "$(echo "$json" | jq -r '.data.in_review')" = "false" ]; then
+      case "$(echo "$json" | jq -r '.data.status')" in
+        3|6) touch "$marker"; echo "already published"; exit 0 ;;
+        *) echo "auphonic: production not ready to publish: $(echo "$json" | jq -r '.data.status_string')" >&2; exit 1 ;;
+      esac
+    fi
+    api POST "/api/production/${uuid}/publish.json" > /dev/null
     touch "$marker"
+    echo "published"
     ;;
 
   youtube-url)

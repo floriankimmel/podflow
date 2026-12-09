@@ -108,7 +108,9 @@ starts="$(jq -s '[.[] | select(.path == "/api/production/UUID1/start.json")] | l
 check "ready restarts changed production" "done" "$(bash "$A" ready UUID1 30)"
 check "ready started once" "$((starts + 1))" "$(jq -s '[.[] | select(.path == "/api/production/UUID1/start.json")] | length' "$LOG")"
 check "ready on done production skips start" "done $((starts + 1))" "$(bash "$A" ready UUID1 30) $(jq -s '[.[] | select(.path == "/api/production/UUID1/start.json")] | length' "$LOG")"
-bash "$A" publish UUID1 >/dev/null
+check "publish" "published" "$(bash "$A" publish UUID1)"
+rm -f .auphonic-published-UUID1
+check "publish without marker skips released production" "already published" "$(bash "$A" publish UUID1)"
 check "ready after publish" "already published" "$(bash "$A" ready UUID1)"
 check "publish again is skipped" "already published 2" "$(bash "$A" publish UUID1) $(jq -s '[.[] | select(.path == "/api/production/UUID1/publish.json")] | length' "$LOG")"
 check "youtube url after publish" "https://www.youtube.com/watch?v=abc123" "$(bash "$A" youtube-url UUID1 5)"
