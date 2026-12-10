@@ -40,6 +40,9 @@ pre-commit:
     golangci-lint:
       glob: "*.go"
       run: golangci-lint run
+    swiftlint:
+      glob: "desktop/**/*.swift"
+      run: cd desktop && swiftlint lint --quiet
     no-go-testing:
       glob: "*_test.go"
       exclude: "{*_suite_test.go,backend/**}"

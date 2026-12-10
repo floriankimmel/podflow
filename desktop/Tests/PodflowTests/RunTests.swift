@@ -222,7 +222,7 @@ final class EpisodePipelineTests: XCTestCase {
             setStep(StepID.factcheck, "done"),
             setStep(StepID.review, "in_progress"),
             #"echo '{"type":"assistant","message":{"content":[{"type":"text","text":"fertig"}]}}'"#,
-            ok,
+            ok
         ].joined(separator: "\n"))
         let episode = try newEpisode()
         let log = OutputBox()
@@ -259,7 +259,7 @@ final class EpisodePipelineTests: XCTestCase {
     func testCleanRunThatStopsBeforeTheGoalIsAFailure() async throws {
         let pipeline = try pipeline(fakeClaude: [
             setStep(StepID.auphonicCreate, "done"),
-            #"echo '{"type":"result","is_error":false,"result":"Mode fehlt, Abbruch."}'"#,
+            #"echo '{"type":"result","is_error":false,"result":"Mode fehlt, Abbruch."}'"#
         ].joined(separator: "\n"))
         do {
             _ = try await pipeline.prepare(try newEpisode(), settings: settings, onLog: { _ in })
@@ -298,7 +298,7 @@ final class EpisodePipelineTests: XCTestCase {
             "cp publish.json seen-by-run.json",
             setStep(StepID.review, "done"),
             setStep(StepID.scheduled, "done"),
-            ok,
+            ok
         ].joined(separator: "\n"))
         let episode = try newEpisode()
         let folder = episode.folderURL!

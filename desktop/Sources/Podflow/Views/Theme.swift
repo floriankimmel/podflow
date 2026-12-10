@@ -32,7 +32,7 @@ enum Theme {
             colors: [
                 alpine.opacity(0.35),
                 accent.opacity(0.18),
-                Color(nsColor: .windowBackgroundColor),
+                Color(nsColor: .windowBackgroundColor)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing

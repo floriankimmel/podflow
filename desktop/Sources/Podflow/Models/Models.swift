@@ -107,7 +107,7 @@ struct PipelineStage: Identifiable, Hashable, Sendable {
         PipelineStage(id: StepID.auphonicPublish, label: "YouTube & Audio veröffentlichen", systemImage: "play.rectangle"),
         PipelineStage(id: StepID.shownotesYoutubeLink, label: "YouTube-Link einfügen", systemImage: "link"),
         PipelineStage(id: StepID.wordpress, label: "WordPress planen", systemImage: "globe"),
-        PipelineStage(id: StepID.scheduled, label: "Geplant", systemImage: "calendar.badge.checkmark"),
+        PipelineStage(id: StepID.scheduled, label: "Geplant", systemImage: "calendar.badge.checkmark")
     ]
 
     static func label(for id: String) -> String {

@@ -65,7 +65,7 @@ final class EpisodeCatalogTests: XCTestCase {
         try store.create(number: "370", title: "Lokal", type: .compilation, video: try video(), transcript: nil)
         backend.episodes = [
             record("370", title: "Backend-Titel", steps: [StepID.auphonicCreate: .done]),
-            record("371", title: "Vom Co-Host", steps: [StepID.factcheck: .done]),
+            record("371", title: "Vom Co-Host", steps: [StepID.factcheck: .done])
         ]
 
         let listing = await catalog.list()
