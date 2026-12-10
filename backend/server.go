@@ -73,6 +73,8 @@ type stepReport struct {
 //	DELETE /episodes/{number}          delete episode with steps
 //	POST   /episodes/{number}/steps    upsert a step status (creates episode on first report)
 //	POST   /episodes/{number}/metadata upsert metadata (profile, title, ...)
+//	POST   /episodes/{number}/handover offer the episode to the other host
+//	DELETE /episodes/{number}/handover withdraw the offer (taken over)
 //
 // The episode number in the path is the episode's identity; it overrides any
 // episodeNumber in the request body.
@@ -146,6 +148,30 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, ep)
+
+	case sub == "handover" && r.Method == http.MethodPost:
+		var h Handover
+		if err := json.NewDecoder(r.Body).Decode(&h); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid json"})
+			return
+		}
+		ep, err := s.store.SetHandover(number, h)
+		if errors.Is(err, errDirRequired) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: err.Error()})
+			return
+		}
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, ep)
+
+	case sub == "handover" && r.Method == http.MethodDelete:
+		if err := s.store.ClearHandover(number); err != nil {
+			serverError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
 
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "not found"})

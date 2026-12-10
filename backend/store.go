@@ -36,6 +36,7 @@ type Episode struct {
 	Profile       string       `json:"profile,omitempty"`
 	Steps         []StepStatus `json:"steps"`
 	UpdatedAt     string       `json:"updatedAt"`
+	Handover      *Handover    `json:"handover,omitempty"`
 }
 
 type Metadata struct {
@@ -90,11 +91,11 @@ func (s *Store) migrate() error {
 		if err := s.migrateFromSlugIdentity(); err != nil {
 			return err
 		}
-		_, err = s.db.Exec(eventsSchema)
+		_, err = s.db.Exec(eventsSchema + handoverSchema)
 		return err
 	}
 	// The content table held shared text artifacts nobody wrote; drop it.
-	_, err = s.db.Exec(schema + eventsSchema + `DROP TABLE IF EXISTS content;`)
+	_, err = s.db.Exec(schema + eventsSchema + handoverSchema + `DROP TABLE IF EXISTS content;`)
 	return err
 }
 
@@ -152,6 +153,9 @@ func (s *Store) Delete(number string) error {
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.Exec(`DELETE FROM steps WHERE episode_number = ?`, number); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM handovers WHERE episode_number = ?`, number); err != nil {
 		return err
 	}
 	res, err := tx.Exec(`DELETE FROM episodes WHERE episode_number = ?`, number)
@@ -241,6 +245,9 @@ func (s *Store) Get(number string) (*Episode, error) {
 		ep.Steps = append(ep.Steps, st)
 	}
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if ep.Handover, err = s.handover(number); err != nil {
 		return nil, err
 	}
 	return ep, nil

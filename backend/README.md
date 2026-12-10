@@ -103,3 +103,15 @@ curl -X POST -H "X-Workspace-Key: dev-key" -H "Content-Type: application/json" \
   http://localhost:8080/episodes/300/metadata
 ```
 
+### `POST /episodes/{number}/handover` · `DELETE /episodes/{number}/handover`
+
+Offer an episode for handover to the other host, or withdraw the offer once
+it is taken over. `dir` is the episode's folder on the podcast server's FTP.
+The episode then carries `"handover": {"dir", "from", "at"}`; deleting the
+episode drops it too.
+
+```sh
+curl -X POST -H "X-Workspace-Key: dev-key" -H "Content-Type: application/json" \
+  -d '{"dir":"podflow-handover/300-<uuid>","from":"Studio-Mac"}' \
+  http://localhost:8080/episodes/300/handover
+```
