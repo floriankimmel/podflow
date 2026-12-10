@@ -12,7 +12,6 @@ Never touch:
   `SKILL.md`: they produce the podcast content.
 - `desktop/Info.plist` (version, signing, Sparkle keys), `.goreleaser.yaml`,
   `.github/`, `backend/fly.toml`, `devbox.json`, `devbox.lock`.
-- `openspec/` (specs are written with the user).
 
 Renaming a step id, episode file, SEO label or env var must change
 `desktop/Sources/Podflow/Models/PluginContract.swift` and the plugin together
