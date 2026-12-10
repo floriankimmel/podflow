@@ -1,4 +1,4 @@
-"""Minimal Auphonic API stub for script tests. Usage: stub_auphonic.py <port> <log-file>"""
+"""Minimal Auphonic API stub (plus the WordPress episode list) for script tests. Usage: stub_auphonic.py <port> <log-file>"""
 import json
 import sys
 import time
@@ -39,8 +39,25 @@ class Handler(BaseHTTPRequestHandler):
         if state["status"] == 3:
             state["status"] = 15
 
+    def _episodes(self):
+        # Page 1 is full (100), page 2 has the rest, later pages are 400 like WordPress.
+        page = int(dict(p.split("=") for p in self.path.split("?", 1)[1].split("&")).get("page", "1"))
+        if page == 1:
+            titles = ["LEP#392 &#8211; Ein Gespr\u00e4ch mit Julia Mayer",
+                      "LEP#391 &#8211; Peter &amp; Christian&#8217;s Test"] + [f"LEP#{n} &#8211; Folge {n}" for n in range(390, 292, -1)]
+        elif page == 2:
+            titles = ["LEP #095 &#8211; Interview &#8211; Julia Lipeles", "LEP#071- Herbst der hundert Rekorde"]
+        else:
+            return self._send(400, {"code": "rest_post_invalid_page_number"})
+        body = json.dumps([{"title": {"rendered": t}} for t in titles]).encode()
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         self._record("")
+        if self.path.startswith("/wp-json/wp/v2/episodes?"):
+            return self._episodes()
         if self.path.startswith("/dl/t.txt"):
             return self._send(200, "Hallo und willkommen zur Folge.\n", raw=True)
         if self.path == "/api/production/UUID1.json":

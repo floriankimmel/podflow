@@ -1,5 +1,5 @@
 #!/bin/bash
-# Script tests for the podflow plugin (state.sh, seo.sh, auphonic.sh against a stub).
+# Script tests for the podflow plugin (state.sh, seo.sh, auphonic.sh and episodes.sh against a stub).
 # Usage: plugin/tests/run.sh   (needs python3 for the stub server)
 set -uo pipefail
 
@@ -127,6 +127,16 @@ PODFLOW_STATE_FILE=report-state.json PODFLOW_BACKEND_URL="http://127.0.0.1:$PORT
 check "backend report path" "$(jq -r .path "$CONTRACT")" "$(jq -rs '.[0].path' "$LOG")"
 check "backend report key" "wk" "$(jq -rs '.[0].key' "$LOG")"
 check "backend report body" "$(jq -cS .report "$CONTRACT")" "$(jq -cSs '.[0].body' "$LOG")"
+
+# --- episodes.sh against the stub ---
+E="$SCRIPTS/episodes.sh"
+PODFLOW_SITE="http://127.0.0.1:$PORT" bash "$E" > episodes.txt
+check "episodes all pages read" "102" "$(wc -l < episodes.txt | tr -d ' ')"
+check "episodes number and title" "392 – Ein Gespräch mit Julia Mayer" "$(sed -n 1p episodes.txt)"
+check "episodes entities decoded" "391 – Peter & Christian’s Test" "$(sed -n 2p episodes.txt)"
+check "episodes old title formats" "95 – Interview – Julia Lipeles|71 – Herbst der hundert Rekorde" "$(tail -2 episodes.txt | paste -sd'|' -)"
+check "episodes page limit" "100" "$(PODFLOW_SITE="http://127.0.0.1:$PORT" bash "$E" 1 | wc -l | tr -d ' ')"
+PODFLOW_SITE="http://127.0.0.1:1" bash "$E" >/dev/null 2>&1; check "episodes unreachable site fails" "1" "$?"
 
 AUPHONIC_API_KEY=bad bash "$A" start UUID1 >/dev/null 2>&1; check "http error fails" "nonzero" "$([ $? -ne 0 ] && echo nonzero || echo zero)"
 AUPHONIC_BASE="http://127.0.0.1:1" bash "$A" details UUID1 >/dev/null 2>err.txt; check "network error explained" "network error" "$(grep -o 'network error' err.txt)"

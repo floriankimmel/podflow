@@ -10,7 +10,7 @@ headless in the episode folder. User-facing flow and setup are in `README.md`.
 |---|---|
 | Pipeline steps, run orchestration (agent instructions) | `plugin/skills/episode/SKILL.md` |
 | Shownotes / social / SEO prompts | `plugin/skills/episode/prompts/` |
-| Auphonic API, `state.json` writes, SEO section lookup | `plugin/skills/episode/scripts/{auphonic,state,seo}.sh` |
+| Auphonic API, `state.json` writes, SEO section lookup, published episode list | `plugin/skills/episode/scripts/{auphonic,state,seo,episodes}.sh` |
 | Names shared with the plugin and CLI (step ids, files, SEO labels, env vars) | `Sources/Podflow/Models/PluginContract.swift` |
 | Episode state, phases, review draft types | `Sources/Podflow/Models/Models.swift` |
 | Episode folders on disk, review draft load/save | `Sources/Podflow/Services/EpisodeStore.swift` |
