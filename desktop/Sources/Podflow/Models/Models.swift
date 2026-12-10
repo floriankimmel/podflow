@@ -35,12 +35,28 @@ struct StepStatus: Codable, Hashable, Sendable {
 
 // MARK: - Backend episode record
 
-/// An episode waiting on the podcast server's FTP for the other host to take
-/// over the production. `dir` is its folder there.
+/// The copy of an episode on the podcast server's FTP (`dir`), kept by the
+/// app install that owns the production (`owner`, on the Mac `from`).
 struct BackendHandover: Codable, Equatable, Sendable {
     var dir: String
     var from: String
+    var owner: String = ""
     var at: String?
+
+    init(dir: String, from: String, owner: String = "", at: String? = nil) {
+        self.dir = dir
+        self.from = from
+        self.owner = owner
+        self.at = at
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        dir = try container.decode(String.self, forKey: .dir)
+        from = try container.decodeIfPresent(String.self, forKey: .from) ?? ""
+        owner = try container.decodeIfPresent(String.self, forKey: .owner) ?? ""
+        at = try container.decodeIfPresent(String.self, forKey: .at)
+    }
 }
 
 struct BackendEpisode: Codable, Identifiable, Sendable {
@@ -224,7 +240,7 @@ struct Episode: Identifiable, Equatable, Sendable {
     var backendSteps: [StepStatus] = []
     /// From the review on this Mac, or from the backend for the other host's episodes.
     var releaseDate: Date?
-    /// Handed over by its host and waiting to be taken over (backend).
+    /// Its copy on the FTP for a handover, from the backend.
     var handover: BackendHandover?
 
     var number: String { state?.number ?? id }

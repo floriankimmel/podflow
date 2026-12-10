@@ -110,5 +110,5 @@ An episode whose release date has passed, so its website post is public.
 _Avoid_: published, released
 
 **Handover**:
-Passing an unpublished episode's production to the other host: the desktop app uploads the episode folder to the podcast server's FTP and offers it in the workspace, and the other host takes it over by downloading it to their Mac.
+Passing an episode's production to the other host. The desktop app that owns an episode keeps a copy of its folder on the podcast server's FTP once Auphonic has the video; the other host takes it over by downloading that copy, and the former owner's app puts its folder aside.
 _Avoid_: transfer, share, sync

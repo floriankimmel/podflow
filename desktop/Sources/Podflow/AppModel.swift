@@ -8,11 +8,10 @@ import SwiftUI
 final class AppModel: ObservableObject {
     typealias ConnectionState = EpisodeCatalog.Connection
 
-    /// One thing at a time: a pipeline run or a handover transfer.
+    /// One thing at a time: a pipeline run or taking an episode over.
     struct ActiveRun: Equatable {
         enum Kind: Equatable {
             case run(RunMode)
-            case handOver
             case takeOver
         }
 
@@ -170,6 +169,7 @@ final class AppModel: ObservableObject {
         lastError = nil
         do {
             try await catalog.delete(episode)
+            if let copy = episode.handover, !ftpMissing { await handover.removeCopy(copy) }
             if selectedEpisodeNumber == episode.id { selectedEpisodeNumber = nil }
         } catch {
             lastError = "Episode konnte nicht gelöscht werden: \(error.localizedDescription)"
@@ -180,8 +180,12 @@ final class AppModel: ObservableObject {
 
     // MARK: Handover
 
-    /// This Mac's name, shown to the other host as who handed over.
-    static var hostName: String { Host.current().localizedName ?? ProcessInfo.processInfo.hostName }
+    /// This app install as owner of the episodes on this Mac.
+    var owner: EpisodeHandover.Owner {
+        EpisodeHandover.Owner(
+            id: settings.installationID,
+            name: Host.current().localizedName ?? ProcessInfo.processInfo.hostName)
+    }
 
     private var handover: EpisodeHandover {
         EpisodeHandover(store: store, backend: backend, ftp: CurlFTP(
@@ -193,45 +197,70 @@ final class AppModel: ObservableObject {
         settings.ftpHost.isEmpty || settings.secret(.ftpUser).isEmpty || settings.secret(.ftpPassword).isEmpty
     }
 
-    /// Uploads the episode to the podcast server for the other host; it then
-    /// shows here as "on another Mac".
-    func handOver(_ episode: Episode) async {
-        await transfer(.handOver, episode) { [handover] progress in
-            try await handover.handOver(episode, from: Self.hostName, progress: progress)
+    private var syncTask: Task<Void, Never>?
+    private var syncing = false
+
+    /// Every two minutes: keep the copies of this Mac's episodes current, and
+    /// put aside the ones the other host took over.
+    func startSync() {
+        guard syncTask == nil else { return }
+        syncTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.syncEpisodes()
+                try? await Task.sleep(for: .seconds(120))
+            }
         }
     }
 
-    /// Downloads an episode the other host handed over.
+    func syncEpisodes() async {
+        guard !syncing, !ftpMissing else { return }
+        syncing = true
+        defer { syncing = false }
+        await refresh()
+        guard connection == .connected else { return }
+        let handover = handover
+        let owner = owner
+        var changed = false
+        for episode in episodes where episode.isLocal && activeRun?.episodeNumber != episode.id {
+            if EpisodeHandover.isTakenOver(episode, from: owner) {
+                do {
+                    try store.retire(number: episode.number)
+                    changed = true
+                    log("episode_released", episode: episode.id,
+                        message: "Von \(episode.handover?.from ?? "–") übernommen; Ordner beiseitegelegt")
+                } catch {
+                    log("episode_release_failed", .error, episode: episode.id, message: error.localizedDescription)
+                }
+                continue
+            }
+            do {
+                if try await handover.sync(episode, as: owner) { changed = true }
+            } catch {
+                log("sync_failed", .warning, episode: episode.id, message: "Kopie für die Übergabe: \(error.localizedDescription)")
+            }
+        }
+        if changed { await refresh() }
+    }
+
+    /// Downloads an episode of the other host's Mac and takes over its production.
     func takeOver(_ episode: Episode) async {
-        await transfer(.takeOver, episode) { [handover] progress in
-            try await handover.takeOver(episode, progress: progress)
-        }
-    }
-
-    private func transfer(
-        _ kind: ActiveRun.Kind,
-        _ episode: Episode,
-        _ work: @escaping (@escaping (String) -> Void) async throws -> Void
-    ) async {
         guard activeRun == nil else { return }
         lastError = nil
         guard !ftpMissing else {
             lastError = "In den Einstellungen fehlt noch: FTP-Zugang."
             return
         }
-        let name = kind == .handOver ? "Übergabe" : "Übernahme"
-        activeRun = ActiveRun(episodeNumber: episode.id, kind: kind)
+        activeRun = ActiveRun(episodeNumber: episode.id, kind: .takeOver)
         runLog = []
         let started = Date()
-        log(kind == .handOver ? "handover_start" : "takeover_start", episode: episode.id, message: "\(name) gestartet")
+        log("takeover_start", episode: episode.id, message: "Übernahme von \(episode.handover?.from ?? "–") gestartet")
         do {
-            try await work { [weak self] line in self?.appendLog(line) }
-            log(kind == .handOver ? "handover_done" : "takeover_done", episode: episode.id,
-                message: "\(name) fertig nach \(Self.duration(since: started))")
+            try await handover.takeOver(episode, as: owner) { [weak self] line in self?.appendLog(line) }
+            log("takeover_done", episode: episode.id, message: "Übernahme fertig nach \(Self.duration(since: started))")
         } catch {
-            lastError = "\(name) fehlgeschlagen: \(error.localizedDescription)"
-            log(kind == .handOver ? "handover_failed" : "takeover_failed", .error, episode: episode.id,
-                message: lastError ?? "", detail: runLog.joined(separator: "\n"))
+            lastError = "Übernehmen fehlgeschlagen: \(error.localizedDescription)"
+            log("takeover_failed", .error, episode: episode.id, message: lastError ?? "",
+                detail: runLog.joined(separator: "\n"))
         }
         activeRun = nil
         await refresh()
@@ -261,6 +290,10 @@ final class AppModel: ObservableObject {
         _ work: @escaping (@escaping @Sendable (String) -> Void) async throws -> EpisodeState
     ) async {
         guard activeRun == nil else { return }
+        if EpisodeHandover.isTakenOver(episode, from: owner) {
+            lastError = "\(episode.handover?.from ?? "Der andere Mac") hat die Episode übernommen."
+            return
+        }
         activeRun = ActiveRun(episodeNumber: episode.id, kind: .run(mode))
         runLog = []
         lastError = nil
@@ -282,6 +315,7 @@ final class AppModel: ObservableObject {
         stopPolling()
         activeRun = nil
         await refresh()
+        Task { await syncEpisodes() }
     }
 
     private static func duration(since start: Date) -> String {

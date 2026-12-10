@@ -29,6 +29,8 @@ final class EpisodeHandoverTests: XCTestCase {
     private var store: EpisodeStore!
     private var backend: FakeBackend!
     private var ftp: FakeFTP!
+    private let me = EpisodeHandover.Owner(id: "id-me", name: "Studio")
+    private let other = EpisodeHandover.Owner(id: "id-other", name: "geordi")
 
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("podflow-tests-\(UUID().uuidString)")
@@ -47,7 +49,7 @@ final class EpisodeHandoverTests: XCTestCase {
     }
 
     /// Episode 393 with generated files and Auphonic markers; the video
-    /// already uploaded unless `uploaded` is false.
+    /// already at Auphonic unless `uploaded` is false.
     @discardableResult
     private func makeEpisode(uploaded: Bool = true) throws -> Episode {
         let video = root.appendingPathComponent("Folge 393.mp4")
@@ -62,90 +64,120 @@ final class EpisodeHandoverTests: XCTestCase {
                      "\(EpisodeFile.auphonicPublishedPrefix)abc", ".auphonic-upload-abc.pid", ".DS_Store"] {
             try name.write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
         }
-        return try XCTUnwrap(store.listEpisodes().first)
+        return try local()
     }
 
-    private var offeredDir: String { backend.offered.first?.handover.dir ?? "" }
+    private func local(_ copy: BackendHandover? = nil) throws -> Episode {
+        var episode = try XCTUnwrap(store.listEpisodes().first)
+        episode.handover = copy
+        return episode
+    }
 
-    func testHandOverUploadsFilesOffersAndPutsFolderAside() async throws {
+    private var lastCopy: BackendHandover? { backend.offered.last?.handover }
+    private var remoteNames: Set<String> {
+        let dir = lastCopy?.dir ?? ""
+        return Set(ftp.files.keys.map { String($0.dropFirst(dir.count + 1)) })
+    }
+
+    /// Remote copy as the other host's app sees it.
+    private func offered(_ copy: BackendHandover?, uploaded: Bool = true, inProgress: Bool = false) -> Episode {
+        var steps = [StepStatus(step: StepID.auphonicUpload, status: uploaded ? .done : .inProgress)]
+        if inProgress { steps.append(StepStatus(step: StepID.generateSEO, status: .inProgress)) }
+        return Episode(id: "393", backendSteps: steps, handover: copy)
+    }
+
+    func testSyncUploadsFilesAndMarkersAndRecordsOwner() async throws {
         let episode = try makeEpisode()
-        var lines: [String] = []
-        try await handover().handOver(episode, from: "geordi") { lines.append($0) }
+        let sent = try await handover().sync(episode, as: me)
 
+        XCTAssertTrue(sent)
         XCTAssertEqual(backend.offered.map(\.number), ["393"])
-        XCTAssertEqual(backend.offered.first?.handover.from, "geordi")
-        XCTAssertTrue(offeredDir.hasPrefix("\(EpisodeHandover.remoteRoot)/393-"))
-        let names = Set(ftp.files.keys.map { String($0.dropFirst(offeredDir.count + 1)) })
-        XCTAssertEqual(names, ["state.json", "shownotes.md", "cover.png", "dot.auphonic-production",
-                               "dot.auphonic-published-abc", EpisodeHandover.manifest])
-        let manifest = String(decoding: try XCTUnwrap(ftp.files["\(offeredDir)/\(EpisodeHandover.manifest)"]), as: UTF8.self)
+        XCTAssertEqual(lastCopy?.owner, "id-me")
+        XCTAssertEqual(lastCopy?.from, "Studio")
+        XCTAssertTrue(lastCopy?.dir.hasPrefix("\(EpisodeHandover.remoteRoot)/393-") ?? false)
+        XCTAssertEqual(remoteNames, ["state.json", "shownotes.md", "cover.png", "dot.auphonic-production",
+                                     "dot.auphonic-published-abc", EpisodeHandover.manifest])
+        let manifest = String(decoding: try XCTUnwrap(ftp.files["\(lastCopy!.dir)/\(EpisodeHandover.manifest)"]), as: UTF8.self)
         XCTAssertTrue(manifest.contains("dot.auphonic-production\t.auphonic-production"))
-
-        XCTAssertTrue(store.listEpisodes().isEmpty, "folder put aside")
-        let aside = try FileManager.default.contentsOfDirectory(atPath: store.root.appendingPathComponent(".handed-over").path)
-        XCTAssertEqual(aside.count, 1)
-        XCTAssertEqual(lines.last, "Übergeben.")
+        XCTAssertEqual(store.listEpisodes().count, 1, "folder stays")
     }
 
-    func testVideoGoesAlongUntilAuphonicHasIt() async throws {
-        let episode = try makeEpisode(uploaded: false)
-        try await handover().handOver(episode, from: "geordi") { _ in }
-        XCTAssertNotNil(ftp.files["\(offeredDir)/video.mp4"])
-    }
-
-    func testMissingVideoStopsBeforeUploading() async throws {
-        let episode = try makeEpisode(uploaded: false)
-        try FileManager.default.removeItem(at: root.appendingPathComponent("Folge 393.mp4"))
-        do {
-            try await handover().handOver(episode, from: "geordi") { _ in }
-            XCTFail("expected an error")
-        } catch EpisodeHandover.HandoverError.videoMissing {}
-        XCTAssertTrue(ftp.files.isEmpty)
-        XCTAssertEqual(store.listEpisodes().count, 1)
-    }
-
-    func testFailedOfferDeletesUploadAndKeepsFolder() async throws {
+    func testSyncSendsOnlyChangesAndDropsRemovedFiles() async throws {
         let episode = try makeEpisode()
-        backend.handoverError = BackendError.http(500)
-        do {
-            try await handover().handOver(episode, from: "geordi") { _ in }
-            XCTFail("expected an error")
-        } catch {}
-        XCTAssertTrue(ftp.files.isEmpty)
-        XCTAssertEqual(ftp.removedDirectories.count, 1)
-        XCTAssertEqual(store.listEpisodes().count, 1)
+        try await handover().sync(episode, as: me)
+        let copy = try XCTUnwrap(lastCopy)
+
+        let unchanged = try await handover().sync(try local(copy), as: me)
+        XCTAssertFalse(unchanged)
+        XCTAssertEqual(backend.offered.count, 1)
+
+        let folder = store.folder(for: "393")
+        try "neu".write(to: folder.appendingPathComponent(EpisodeFile.shownotes), atomically: true, encoding: .utf8)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("cover.png"))
+        ftp.files["\(copy.dir)/shownotes.md"] = nil
+        let changed = try await handover().sync(try local(copy), as: me)
+
+        XCTAssertTrue(changed)
+        XCTAssertEqual(lastCopy?.dir, copy.dir, "same folder on the server")
+        XCTAssertEqual(ftp.files["\(copy.dir)/shownotes.md"], Data("neu".utf8))
+        XCTAssertNil(ftp.files["\(copy.dir)/cover.png"])
     }
 
-    func testFailedUploadKeepsFolderAndOffersNothing() async throws {
+    func testSyncWaitsForAuphonicToHaveTheVideo() async throws {
+        let episode = try makeEpisode(uploaded: false)
+        let sent = try await handover().sync(episode, as: me)
+        XCTAssertFalse(sent)
+        XCTAssertTrue(ftp.files.isEmpty)
+    }
+
+    func testSyncLeavesAnEpisodeAnotherInstallOwns() async throws {
+        let episode = try makeEpisode()
+        let taken = try local(BackendHandover(dir: "d", from: "geordi", owner: "id-other"))
+        XCTAssertTrue(EpisodeHandover.isTakenOver(taken, from: me))
+        XCTAssertFalse(EpisodeHandover.isTakenOver(episode, from: me))
+        let sent = try await handover().sync(taken, as: me)
+        XCTAssertFalse(sent)
+        XCTAssertTrue(ftp.files.isEmpty)
+    }
+
+    func testFailedUploadRecordsNothing() async throws {
         let episode = try makeEpisode()
         ftp.failUploadOf = "shownotes.md"
         do {
-            try await handover().handOver(episode, from: "geordi") { _ in }
+            try await handover().sync(episode, as: me)
             XCTFail("expected an error")
         } catch {}
         XCTAssertTrue(backend.offered.isEmpty)
-        XCTAssertTrue(ftp.files.isEmpty)
-        XCTAssertEqual(store.listEpisodes().count, 1)
     }
 
-    func testTakeOverRestoresFolderOnOtherMac() async throws {
-        let episode = try makeEpisode(uploaded: false)
-        try await handover().handOver(episode, from: "geordi") { _ in }
+    func testTakeOverDownloadsCopyAndClaimsIt() async throws {
+        try await handover().sync(try makeEpisode(), as: me)
+        let copy = try XCTUnwrap(lastCopy)
 
-        let other = EpisodeStore(root: root.appendingPathComponent("Other"))
-        let offered = Episode(id: "393", handover: backend.offered.first?.handover)
-        try await handover(other).takeOver(offered) { _ in }
+        let otherStore = EpisodeStore(root: root.appendingPathComponent("Other"))
+        try await handover(otherStore).takeOver(offered(copy), as: other) { _ in }
 
-        let folder = other.folder(for: "393")
+        let folder = otherStore.folder(for: "393")
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         XCTAssertEqual(Set(names), ["state.json", "shownotes.md", "cover.png", ".auphonic-production",
-                                    ".auphonic-published-abc", "video.mp4"])
-        let state = try XCTUnwrap(other.readState(in: folder))
-        XCTAssertEqual(state.video, folder.appendingPathComponent("video.mp4").path)
-        XCTAssertEqual(state.title, "Readiness")
-        XCTAssertEqual(backend.cleared, ["393"])
-        XCTAssertTrue(ftp.files.isEmpty, "upload deleted")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: other.root.appendingPathComponent(".incoming-393").path))
+                                    ".auphonic-published-abc", EpisodeHandover.syncFile])
+        XCTAssertEqual(otherStore.readState(in: folder)?.title, "Readiness")
+        XCTAssertEqual(lastCopy, BackendHandover(dir: copy.dir, from: "geordi", owner: "id-other"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: otherStore.root.appendingPathComponent(".incoming-393").path))
+
+        // The new owner's first sync sends nothing: the copy is current.
+        var adopted = try XCTUnwrap(otherStore.listEpisodes().first)
+        adopted.handover = lastCopy
+        let sent = try await handover(otherStore).sync(adopted, as: other)
+        XCTAssertFalse(sent)
+    }
+
+    func testTakeOverIsBlockedUntilItMakesSense() {
+        let copy = BackendHandover(dir: "d", from: "geordi", owner: "id-other")
+        XCTAssertNotNil(EpisodeHandover.takeOverBlocker(offered(nil)), "no copy yet")
+        XCTAssertNotNil(EpisodeHandover.takeOverBlocker(offered(copy, uploaded: false)), "video not at Auphonic")
+        XCTAssertNotNil(EpisodeHandover.takeOverBlocker(offered(copy, inProgress: true)), "step running there")
+        XCTAssertNil(EpisodeHandover.takeOverBlocker(offered(copy)))
     }
 
     func testTakeOverIgnoresUnsafeNames() async throws {
@@ -155,25 +187,35 @@ final class EpisodeHandoverTests: XCTestCase {
         ftp.files["\(dir)/evil"] = Data("x".utf8)
         ftp.files["\(dir)/\(EpisodeHandover.manifest)"] = Data("state.json\tstate.json\nevil\t../evil\n".utf8)
 
-        try await handover().takeOver(Episode(id: "393", handover: BackendHandover(dir: dir, from: "h"))) { _ in }
+        try await handover().takeOver(offered(BackendHandover(dir: dir, from: "h", owner: "o")), as: me) { _ in }
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.root.appendingPathComponent("evil").path))
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.folder(for: "393").path), ["state.json"])
-        XCTAssertEqual(store.readState(in: store.folder(for: "393"))?.video, "/v.mp4")
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: store.folder(for: "393").path)),
+                       ["state.json", EpisodeHandover.syncFile])
     }
 
     func testTakeOverRefusesWhenFolderExists() async throws {
-        let episode = try makeEpisode()
-        try await handover().handOver(episode, from: "geordi") { _ in }
-        _ = try store.create(number: "393", title: "Neu", type: .compilation,
-                             video: root.appendingPathComponent("Folge 393.mp4"), transcript: nil)
-        let offered = Episode(id: "393", handover: backend.offered.first?.handover)
+        try await handover().sync(try makeEpisode(), as: me)
         do {
-            try await handover().takeOver(offered) { _ in }
+            try await handover().takeOver(offered(lastCopy), as: other) { _ in }
             XCTFail("expected an error")
         } catch EpisodeStore.StoreError.exists {}
-        XCTAssertTrue(backend.cleared.isEmpty)
-        XCTAssertFalse(ftp.files.isEmpty, "upload kept for another try")
+        XCTAssertEqual(backend.offered.count, 1, "not claimed")
+    }
+
+    func testRetirePutsFolderAside() throws {
+        try makeEpisode()
+        try store.retire(number: "393")
+        XCTAssertTrue(store.listEpisodes().isEmpty)
+        let aside = try FileManager.default.contentsOfDirectory(atPath: store.root.appendingPathComponent(".handed-over").path)
+        XCTAssertEqual(aside.count, 1)
+    }
+
+    func testRemoveCopyDeletesFilesAndFolder() async throws {
+        try await handover().sync(try makeEpisode(), as: me)
+        await handover().removeCopy(try XCTUnwrap(lastCopy))
+        XCTAssertTrue(ftp.files.isEmpty)
+        XCTAssertEqual(ftp.removedDirectories, [lastCopy?.dir])
     }
 
     func testCurlFTPKeepsLoginOutOfURLAndEscapesIt() {

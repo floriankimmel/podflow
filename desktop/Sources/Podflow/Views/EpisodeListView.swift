@@ -32,9 +32,6 @@ struct EpisodeRow: View {
 
     private var statusGlyph: (symbol: String, color: Color, label: String) {
         if episode.hasFailure { return ("exclamationmark.circle.fill", .red, "Fehler") }
-        if !episode.isLocal, episode.handover != nil {
-            return ("arrow.down.circle.fill", .orange, "wartet auf Übernahme")
-        }
         if running || episode.hasStepInProgress {
             return ("arrow.triangle.2.circlepath.circle.fill", .blue, "läuft")
         }

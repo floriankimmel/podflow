@@ -1,76 +1,101 @@
 import Foundation
 
-/// Hands an episode's production to the other host through the podcast
-/// server's FTP. Handing over uploads the episode folder, offers it in the
-/// backend and puts the local folder aside; taking over downloads it into
-/// the episodes folder, withdraws the offer and deletes the upload.
+/// Lets either host take over an episode's production. The app that owns an
+/// episode keeps a copy of its folder on the podcast server's FTP and records
+/// it in the backend; the other host's app downloads that copy and becomes
+/// the owner, and the former owner then puts its folder aside.
 @MainActor
 struct EpisodeHandover {
+    /// One app install: `id` is stable, `name` is the Mac's name for people.
+    struct Owner: Equatable, Sendable {
+        var id: String
+        var name: String
+    }
+
     enum HandoverError: LocalizedError, Equatable {
         case backendRequired
-        case notOnThisMac
         case alreadyOnThisMac
-        case notOffered
-        case videoMissing(String)
+        case unavailable(String)
 
         var errorDescription: String? {
             switch self {
             case .backendRequired:
-                return "Zum Übergeben muss das Backend eingerichtet und erreichbar sein."
-            case .notOnThisMac:
-                return "Diese Episode liegt nicht auf diesem Mac."
+                return "Dafür muss das Backend eingerichtet und erreichbar sein."
             case .alreadyOnThisMac:
                 return "Diese Episode liegt schon auf diesem Mac."
-            case .notOffered:
-                return "Diese Episode wurde nicht übergeben."
-            case .videoMissing(let path):
-                return "Das Video wurde noch nicht zu Auphonic hochgeladen und liegt nicht mehr hier: \(path)"
+            case .unavailable(let reason):
+                return reason
             }
         }
     }
 
-    /// Folder for all handovers on the FTP. The FTP root is served on the
-    /// web without a listing, so each episode gets an unguessable subfolder.
+    /// Folder for all copies on the FTP. The FTP root is served on the web
+    /// without a listing, so each episode gets an unguessable subfolder.
     static let remoteRoot = "podflow-handover"
-    /// Uploaded last: `<remote name>\t<local name>` per file. The FTP server
-    /// lists no hidden files, so the download goes by this list.
+    /// Uploaded after the files: `<remote name>\t<local name>` per file. The
+    /// FTP server lists no hidden files, so a download goes by this list.
     static let manifest = "handover.txt"
-    /// Local and remote base name of the video, when it is handed over.
-    static let videoBase = "video"
+    /// In the episode folder: where its copy is and what was uploaded.
+    static let syncFile = ".podflow-sync.json"
 
     struct Item: Equatable {
         var local: URL
         var name: String
         var remoteName: String
+        /// Size and modification time; a change means upload again.
+        var fingerprint: String
+    }
+
+    private struct SyncRecord: Codable {
+        var dir: String
+        var files: [String: String] = [:]
     }
 
     let store: EpisodeStore
     let backend: () -> BackendClientProtocol?
     let ftp: FTPTransport
 
-    /// What a handover uploads: the episode's files and the plugin's hidden
-    /// Auphonic markers, plus the video while Auphonic does not have it yet.
-    func items(in folder: URL, state: EpisodeState) throws -> [Item] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        var items = names.sorted().filter(Self.isHandedOver).compactMap { name -> Item? in
-            let url = folder.appendingPathComponent(name)
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
-                  !isDirectory.boolValue else { return nil }
-            return Item(local: url, name: name, remoteName: Self.remoteName(name))
+    // MARK: Rules
+
+    /// Why the episode cannot be taken over now, or nil if it can.
+    static func takeOverBlocker(_ episode: Episode) -> String? {
+        if episode.isLocal { return HandoverError.alreadyOnThisMac.errorDescription }
+        guard let copy = episode.handover, !copy.dir.isEmpty else {
+            return "Vom anderen Mac liegt noch keine Kopie auf dem Server. Sie entsteht, sobald dort Podflow 1.7 oder neuer läuft und das Video bei Auphonic ist."
         }
-        if state.status(of: StepID.auphonicUpload) != .done {
-            let video = URL(fileURLWithPath: state.video)
-            guard FileManager.default.fileExists(atPath: video.path) else {
-                throw HandoverError.videoMissing(state.video)
-            }
-            let name = video.pathExtension.isEmpty ? Self.videoBase : "\(Self.videoBase).\(video.pathExtension)"
-            items.append(Item(local: video, name: name, remoteName: name))
+        if episode.status(of: StepID.auphonicUpload) != .done {
+            return "Übernehmen geht erst, wenn das Video bei Auphonic ist."
         }
-        return items
+        if episode.hasStepInProgress {
+            return "Auf \(copy.from.isEmpty ? "dem anderen Mac" : copy.from) läuft gerade ein Schritt. Warte, bis er fertig ist."
+        }
+        return nil
     }
 
-    private static func isHandedOver(_ name: String) -> Bool {
+    /// The local folder is stale: another install took the episode over.
+    static func isTakenOver(_ episode: Episode, from owner: Owner) -> Bool {
+        guard episode.isLocal, let copy = episode.handover else { return false }
+        return !copy.owner.isEmpty && copy.owner != owner.id
+    }
+
+    // MARK: Sync
+
+    /// What a copy holds: the episode's files and the plugin's hidden Auphonic
+    /// markers, so the production is neither created nor published twice.
+    /// Not the video: a copy is only made once Auphonic has it.
+    func items(in folder: URL) -> [Item] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.sorted().filter(Self.isCopied).compactMap { name in
+            let url = folder.appendingPathComponent(name)
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
+                  values.isRegularFile == true else { return nil }
+            let mtime = values.contentModificationDate?.timeIntervalSince1970 ?? 0
+            return Item(local: url, name: name, remoteName: Self.remoteName(name),
+                        fingerprint: "\(values.fileSize ?? 0)-\(mtime)")
+        }
+    }
+
+    private static func isCopied(_ name: String) -> Bool {
         if name == EpisodeFile.auphonicProduction || name.hasPrefix(EpisodeFile.auphonicPublishedPrefix) {
             return true
         }
@@ -82,79 +107,102 @@ struct EpisodeHandover {
         name.hasPrefix(".") ? "dot\(name)" : name
     }
 
-    /// Uploads the episode, offers it in the backend, then moves the local
-    /// folder aside (`.handed-over/`), so this Mac shows it as the other
-    /// host's. A failed upload is deleted again and changes nothing locally.
-    func handOver(_ episode: Episode, from host: String, progress: @escaping (String) -> Void) async throws {
-        guard let folder = episode.folderURL, let state = store.readState(in: folder) else {
-            throw HandoverError.notOnThisMac
-        }
+    /// Brings the episode's copy up to date: uploads changed files, then the
+    /// manifest, and records the copy with this install as owner. Skips
+    /// episodes Auphonic has no video for yet, live ones and ones another
+    /// install owns. Returns whether anything was sent.
+    @discardableResult
+    func sync(_ episode: Episode, as owner: Owner) async throws -> Bool {
+        guard let folder = episode.folderURL, let state = store.readState(in: folder),
+              state.status(of: StepID.auphonicUpload) == .done,
+              episode.phase != .live,
+              !Self.isTakenOver(episode, from: owner) else { return false }
         guard let client = backend() else { throw HandoverError.backendRequired }
-        let items = try items(in: folder, state: state)
-        let dir = "\(Self.remoteRoot)/\(episode.number)-\(UUID().uuidString.lowercased())"
 
-        var uploaded: [String] = []
-        do {
-            for item in items {
-                progress("Lade \(item.name) hoch (\(Self.size(of: item.local))) …")
-                try await ftp.upload(item.local, to: "\(dir)/\(item.remoteName)")
-                uploaded.append("\(dir)/\(item.remoteName)")
-            }
-            let manifest = items.map { "\($0.remoteName)\t\($0.name)" }.joined(separator: "\n") + "\n"
-            let manifestFile = FileManager.default.temporaryDirectory
-                .appendingPathComponent("podflow-\(UUID().uuidString)-\(Self.manifest)")
-            try manifest.write(to: manifestFile, atomically: true, encoding: .utf8)
-            defer { try? FileManager.default.removeItem(at: manifestFile) }
-            try await ftp.upload(manifestFile, to: "\(dir)/\(Self.manifest)")
-            uploaded.append("\(dir)/\(Self.manifest)")
+        var record = readSyncRecord(in: folder)
+            ?? SyncRecord(dir: "\(Self.remoteRoot)/\(state.number)-\(UUID().uuidString.lowercased())")
+        let items = items(in: folder)
+        let changed = items.filter { record.files[$0.name] != $0.fingerprint }
+        let gone = Set(record.files.keys).subtracting(items.map(\.name))
+        let recorded = episode.handover.map { $0.dir == record.dir && $0.owner == owner.id } ?? false
+        guard !changed.isEmpty || !gone.isEmpty || !recorded else { return false }
 
-            progress("Melde die Übergabe …")
-            try await client.offerHandover(number: episode.number, handover: BackendHandover(dir: dir, from: host))
-        } catch {
-            try? await ftp.remove(files: uploaded, directories: [dir])
-            throw error
+        for item in changed {
+            try await ftp.upload(item.local, to: "\(record.dir)/\(item.remoteName)")
+            record.files[item.name] = item.fingerprint
+            try writeSyncRecord(record, in: folder)
         }
-        try store.retire(number: episode.number)
-        progress("Übergeben.")
+        try await uploadManifest(items, to: record.dir)
+        if !gone.isEmpty {
+            try? await ftp.remove(files: gone.map { "\(record.dir)/\(Self.remoteName($0))" }, directories: [])
+            for name in gone { record.files[name] = nil }
+            try writeSyncRecord(record, in: folder)
+        }
+        try await client.offerHandover(
+            number: state.number, handover: BackendHandover(dir: record.dir, from: owner.name, owner: owner.id))
+        return true
     }
 
-    /// Downloads an offered episode into the episodes folder. The video, if
-    /// it came along, becomes the episode's video. Withdrawing the offer and
-    /// deleting the upload are best effort once the folder is in place.
-    func takeOver(_ episode: Episode, progress: @escaping (String) -> Void) async throws {
-        guard !episode.isLocal else { throw HandoverError.alreadyOnThisMac }
-        guard let handover = episode.handover else { throw HandoverError.notOffered }
+    private func uploadManifest(_ items: [Item], to dir: String) async throws {
+        let text = items.map { "\($0.remoteName)\t\($0.name)" }.joined(separator: "\n") + "\n"
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("podflow-\(UUID().uuidString)-\(Self.manifest)")
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await ftp.upload(file, to: "\(dir)/\(Self.manifest)")
+    }
+
+    // MARK: Take over
+
+    /// Downloads the episode's copy into the episodes folder and makes this
+    /// install its owner. The former owner's app puts its folder aside on its
+    /// next sync.
+    func takeOver(_ episode: Episode, as owner: Owner, progress: @escaping (String) -> Void) async throws {
+        if let blocker = Self.takeOverBlocker(episode) { throw HandoverError.unavailable(blocker) }
+        guard let copy = episode.handover else { return }
         guard let client = backend() else { throw HandoverError.backendRequired }
 
         let staging = try store.makeStagingFolder(for: episode.number)
-        var entries: [(remote: String, local: String)] = []
         do {
             progress("Lade die Dateiliste …")
-            let manifestFile = staging.appendingPathComponent(Self.manifest)
-            try await ftp.download("\(handover.dir)/\(Self.manifest)", to: manifestFile)
-            entries = try String(contentsOf: manifestFile, encoding: .utf8)
-                .split(separator: "\n")
-                .compactMap { line -> (remote: String, local: String)? in
-                    let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-                    guard parts.count == 2, Self.isSafeName(parts[0]), Self.isSafeName(parts[1]) else { return nil }
-                    return (parts[0], parts[1])
-                }
-            try FileManager.default.removeItem(at: manifestFile)
+            let entries = try await manifest(of: copy.dir, into: staging)
             for entry in entries {
                 progress("Lade \(entry.local) herunter …")
-                try await ftp.download("\(handover.dir)/\(entry.remote)", to: staging.appendingPathComponent(entry.local))
+                try await ftp.download("\(copy.dir)/\(entry.remote)", to: staging.appendingPathComponent(entry.local))
             }
-            try store.adopt(staging, number: episode.number, videoBase: Self.videoBase)
+            let files = Dictionary(uniqueKeysWithValues: items(in: staging).map { ($0.name, $0.fingerprint) })
+            try writeSyncRecord(SyncRecord(dir: copy.dir, files: files), in: staging)
+            try store.adopt(staging, number: episode.number)
         } catch {
             try? FileManager.default.removeItem(at: staging)
             throw error
         }
-
-        progress("Räume den Server auf …")
-        try? await client.clearHandover(number: episode.number)
-        let files = (entries.map(\.remote) + [Self.manifest]).map { "\(handover.dir)/\($0)" }
-        try? await ftp.remove(files: files, directories: [handover.dir])
+        progress("Melde die Übernahme …")
+        try await client.offerHandover(
+            number: episode.number, handover: BackendHandover(dir: copy.dir, from: owner.name, owner: owner.id))
         progress("Übernommen.")
+    }
+
+    /// Deletes an episode's copy from the FTP. Best effort.
+    func removeCopy(_ copy: BackendHandover) async {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("podflow-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        let entries = (try? await manifest(of: copy.dir, into: scratch)) ?? []
+        let files = (entries.map(\.remote) + [Self.manifest]).map { "\(copy.dir)/\($0)" }
+        try? await ftp.remove(files: files, directories: [copy.dir])
+    }
+
+    /// Reads the copy's manifest; drops lines whose names could leave the folder.
+    private func manifest(of dir: String, into folder: URL) async throws -> [(remote: String, local: String)] {
+        let file = folder.appendingPathComponent(Self.manifest)
+        try await ftp.download("\(dir)/\(Self.manifest)", to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try String(contentsOf: file, encoding: .utf8).split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+            guard parts.count == 2, Self.isSafeName(parts[0]), Self.isSafeName(parts[1]) else { return nil }
+            return (parts[0], parts[1])
+        }
     }
 
     /// A plain file name: the manifest comes from the server, so it must not
@@ -163,8 +211,14 @@ struct EpisodeHandover {
         !name.isEmpty && name != "." && name != ".." && !name.contains("/")
     }
 
-    private static func size(of url: URL) -> String {
-        let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    // MARK: Sync record
+
+    private func readSyncRecord(in folder: URL) -> SyncRecord? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(Self.syncFile)) else { return nil }
+        return try? JSONDecoder().decode(SyncRecord.self, from: data)
+    }
+
+    private func writeSyncRecord(_ record: SyncRecord, in folder: URL) throws {
+        try JSONEncoder().encode(record).write(to: folder.appendingPathComponent(Self.syncFile), options: .atomic)
     }
 }

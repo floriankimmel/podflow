@@ -75,8 +75,9 @@ struct EpisodeStore {
 
     // MARK: Handover
 
-    /// Moves a handed-over episode folder to `.handed-over/<number>-<time>`,
-    /// hidden from the list but kept in case the handover goes wrong.
+    /// Moves the folder of an episode another host took over to
+    /// `.handed-over/<number>-<time>`, hidden from the list but kept in case
+    /// the handover goes wrong.
     func retire(number: String) throws {
         let aside = root.appendingPathComponent(".handed-over", isDirectory: true)
         try fileManager.createDirectory(at: aside, withIntermediateDirectories: true)
@@ -92,19 +93,14 @@ struct EpisodeStore {
         return staging
     }
 
-    /// Makes a downloaded folder the episode's folder. A `<videoBase>.*` file
-    /// in it becomes the episode's video.
-    func adopt(_ staging: URL, number: String, videoBase: String) throws {
+    /// Makes a downloaded folder the episode's folder.
+    func adopt(_ staging: URL, number: String) throws {
         let target = folder(for: number)
         guard !fileManager.fileExists(atPath: target.path) else { throw StoreError.exists(number) }
-        guard var state = readState(in: staging) else {
+        guard readState(in: staging) != nil else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: EpisodeFile.state])
         }
         try fileManager.moveItem(at: staging, to: target)
-        if let video = fileName(base: videoBase, in: target) {
-            state.video = target.appendingPathComponent(video).path
-            try writeState(state, in: target)
-        }
     }
 
     func listEpisodes() -> [Episode] {

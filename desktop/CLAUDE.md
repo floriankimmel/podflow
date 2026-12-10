@@ -21,7 +21,7 @@ headless in the episode folder. User-facing flow and setup are in `README.md`.
 | Input for the bundled CLI's `publish-episode` (`publish.json`) | `Sources/Podflow/Services/PublishInput.swift` |
 | Settings, Keychain secrets, run environment | `Sources/Podflow/Services/SettingsStore.swift` |
 | Episode list (local + backend merge), create, delete | `Sources/Podflow/Services/EpisodeCatalog.swift` |
-| Handover to the other host (FTP upload/download, backend offer) | `Sources/Podflow/Services/EpisodeHandover.swift`, `HandoverFTP.swift` |
+| Handover: episode copy on the FTP, sync, take over | `Sources/Podflow/Services/EpisodeHandover.swift`, `HandoverFTP.swift` |
 | UI state: selection, active run, log, error banner | `Sources/Podflow/AppModel.swift` |
 | Remote log (`/events`, `make logs`), local log, crash reports | `Sources/Podflow/Services/EventReporter.swift` |
 | Sparkle updates | `Sources/Podflow/Updater.swift`, `Info.plist` (`SUFeedURL`, `SUPublicEDKey`) |

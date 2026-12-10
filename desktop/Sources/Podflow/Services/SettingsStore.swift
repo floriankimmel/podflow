@@ -21,6 +21,7 @@ final class SettingsStore: ObservableObject {
         static let coverBaseURL = "posterBaseURL"
         static let releaseTime = "releaseTime"
         static let episodesFolder = "episodesFolder"
+        static let installationID = "installationID"
     }
 
     /// Keychain accounts; raw value doubles as the environment variable name.
@@ -53,6 +54,12 @@ final class SettingsStore: ObservableObject {
         coverBaseURL = defaults.string(forKey: Keys.coverBaseURL) ?? Self.defaultCoverBaseURL
         releaseTime = defaults.string(forKey: Keys.releaseTime) ?? "09:00"
         episodesFolder = defaults.string(forKey: Keys.episodesFolder) ?? EpisodeStore.defaultRoot.path
+        if let id = defaults.string(forKey: Keys.installationID) {
+            installationID = id
+        } else {
+            installationID = UUID().uuidString.lowercased()
+            defaults.set(installationID, forKey: Keys.installationID)
+        }
         var loaded: [Secret: String] = [:]
         for secret in Secret.allCases {
             loaded[secret] = (try? keychain.read(account: secret.rawValue)) ?? ""
@@ -75,6 +82,9 @@ final class SettingsStore: ObservableObject {
     @Published var wordpressServer: String {
         didSet { defaults.set(wordpressServer, forKey: Keys.wordpressServer) }
     }
+
+    /// Identifies this app install as an episode's owner (handover).
+    let installationID: String
 
     @Published var ftpHost: String {
         didSet { defaults.set(ftpHost, forKey: Keys.ftpHost) }

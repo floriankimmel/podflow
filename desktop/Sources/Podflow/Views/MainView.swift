@@ -51,6 +51,7 @@ struct MainView: View {
         .sheet(isPresented: $showNewEpisode) { NewEpisodeView() }
         .task {
             await model.refresh()
+            model.startSync()
             await model.refreshClaudeStatus()
             // Claude Code missing or signed out: the guided setup handles it.
             if !settings.onboardingCompleted || model.claudeStatus != .ready {
