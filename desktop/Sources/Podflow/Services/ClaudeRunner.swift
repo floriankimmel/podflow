@@ -46,7 +46,7 @@ struct ClaudeRunner {
             "--plugin-dir", pluginDirectory.path,
             "--output-format", "stream-json",
             "--verbose",
-            "--dangerously-skip-permissions",
+            "--dangerously-skip-permissions"
         ]
     }
 

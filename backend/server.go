@@ -117,7 +117,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "steps" && r.Method == http.MethodPost:
 		var report stepReport
 		if err := json.NewDecoder(r.Body).Decode(&report); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid json"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: errInvalidJSON})
 			return
 		}
 		meta := report.Metadata
@@ -136,7 +136,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "metadata" && r.Method == http.MethodPost:
 		var meta Metadata
 		if err := json.NewDecoder(r.Body).Decode(&meta); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid json"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: errInvalidJSON})
 			return
 		}
 		meta.EpisodeNumber = number
@@ -164,4 +164,7 @@ func serverError(w http.ResponseWriter, err error) {
 }
 
 // errorKey is the JSON field carrying error messages in responses.
-const errorKey = "error"
+const (
+	errorKey       = "error"
+	errInvalidJSON = "invalid json"
+)
