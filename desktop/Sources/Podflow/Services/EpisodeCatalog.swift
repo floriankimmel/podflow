@@ -38,6 +38,7 @@ struct EpisodeCatalog {
                     var episode = merged[id] ?? Episode(id: id)
                     episode.backendTitle = record.title
                     episode.backendSteps = record.steps
+                    episode.handover = record.handover
                     if episode.releaseDate == nil, let date = record.releaseDate {
                         episode.releaseDate = ISO8601DateFormatter().date(from: date)
                     }

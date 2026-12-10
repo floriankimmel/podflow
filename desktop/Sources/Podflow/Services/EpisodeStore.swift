@@ -73,6 +73,40 @@ struct EpisodeStore {
         try fileManager.trashItem(at: folder, resultingItemURL: nil)
     }
 
+    // MARK: Handover
+
+    /// Moves a handed-over episode folder to `.handed-over/<number>-<time>`,
+    /// hidden from the list but kept in case the handover goes wrong.
+    func retire(number: String) throws {
+        let aside = root.appendingPathComponent(".handed-over", isDirectory: true)
+        try fileManager.createDirectory(at: aside, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        try fileManager.moveItem(at: folder(for: number), to: aside.appendingPathComponent("\(number)-\(stamp)"))
+    }
+
+    /// An empty hidden folder to download a taken-over episode into.
+    func makeStagingFolder(for number: String) throws -> URL {
+        let staging = root.appendingPathComponent(".incoming-\(number)", isDirectory: true)
+        try? fileManager.removeItem(at: staging)
+        try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
+        return staging
+    }
+
+    /// Makes a downloaded folder the episode's folder. A `<videoBase>.*` file
+    /// in it becomes the episode's video.
+    func adopt(_ staging: URL, number: String, videoBase: String) throws {
+        let target = folder(for: number)
+        guard !fileManager.fileExists(atPath: target.path) else { throw StoreError.exists(number) }
+        guard var state = readState(in: staging) else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: EpisodeFile.state])
+        }
+        try fileManager.moveItem(at: staging, to: target)
+        if let video = fileName(base: videoBase, in: target) {
+            state.video = target.appendingPathComponent(video).path
+            try writeState(state, in: target)
+        }
+    }
+
     func listEpisodes() -> [Episode] {
         guard let entries = try? fileManager.contentsOfDirectory(
             at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
@@ -125,9 +159,9 @@ struct EpisodeStore {
             posts: ContentParser.socialPosts(from: readText(EpisodeFile.social, in: folder)),
             seo: ContentParser.seoSections(from: readText(EpisodeFile.seo, in: folder)),
             factcheck: readText(EpisodeFile.factcheck, in: folder),
-            coverFile: imageName(base: EpisodeFile.coverBase, in: folder),
-            featuredFile: imageName(base: EpisodeFile.featuredBase, in: folder),
-            youtubeThumbnailFile: imageName(base: EpisodeFile.youtubeThumbnailBase, in: folder),
+            coverFile: fileName(base: EpisodeFile.coverBase, in: folder),
+            featuredFile: fileName(base: EpisodeFile.featuredBase, in: folder),
+            youtubeThumbnailFile: fileName(base: EpisodeFile.youtubeThumbnailBase, in: folder),
             releaseDate: readReviewFile(in: folder).releaseDate
         )
     }
@@ -185,7 +219,7 @@ struct EpisodeStore {
         let staged = folder.appendingPathComponent(".\(base)-\(UUID().uuidString).\(ext)")
         try fileManager.copyItem(at: source, to: staged)
         do {
-            if let existing = imageName(base: base, in: folder) {
+            if let existing = fileName(base: base, in: folder) {
                 try fileManager.removeItem(at: folder.appendingPathComponent(existing))
             }
             try fileManager.moveItem(at: staged, to: folder.appendingPathComponent(name))
@@ -196,7 +230,7 @@ struct EpisodeStore {
         return name
     }
 
-    private func imageName(base: String, in folder: URL) -> String? {
+    private func fileName(base: String, in folder: URL) -> String? {
         let files = (try? fileManager.contentsOfDirectory(atPath: folder.path)) ?? []
         return files.sorted().first { ($0 as NSString).deletingPathExtension == base }
     }

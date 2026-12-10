@@ -48,6 +48,12 @@ enum EpisodeFile {
     static let featuredBase = "wordpress"
     static let youtubeThumbnailBase = "youtube-thumbnail"
 
+    /// Hidden files of `auphonic.sh`: the production's uuid, and one
+    /// published marker per production (`<prefix><uuid>`). A handover keeps
+    /// them, so the production is neither created nor published twice.
+    static let auphonicProduction = ".auphonic-production"
+    static let auphonicPublishedPrefix = ".auphonic-published-"
+
     /// Files the plugin reads or writes by name.
     static let plugin = [state, transcript, shownotes, social, seo, factcheck]
 }

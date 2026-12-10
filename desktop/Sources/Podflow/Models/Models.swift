@@ -35,6 +35,14 @@ struct StepStatus: Codable, Hashable, Sendable {
 
 // MARK: - Backend episode record
 
+/// An episode waiting on the podcast server's FTP for the other host to take
+/// over the production. `dir` is its folder there.
+struct BackendHandover: Codable, Equatable, Sendable {
+    var dir: String
+    var from: String
+    var at: String?
+}
+
 struct BackendEpisode: Codable, Identifiable, Sendable {
     var id: String
     var episodeNumber: String?
@@ -43,6 +51,7 @@ struct BackendEpisode: Codable, Identifiable, Sendable {
     var profile: String?
     var steps: [StepStatus]
     var updatedAt: String?
+    var handover: BackendHandover? = nil
 
     func status(of step: String) -> StepState {
         steps.first(where: { $0.step == step })?.status ?? .pending
@@ -215,6 +224,8 @@ struct Episode: Identifiable, Equatable, Sendable {
     var backendSteps: [StepStatus] = []
     /// From the review on this Mac, or from the backend for the other host's episodes.
     var releaseDate: Date?
+    /// Handed over by its host and waiting to be taken over (backend).
+    var handover: BackendHandover?
 
     var number: String { state?.number ?? id }
     var title: String {

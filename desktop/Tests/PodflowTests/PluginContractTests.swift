@@ -67,4 +67,10 @@ final class PluginContractTests: XCTestCase {
     func testStateScriptReportsTheAppsBackendProfile() throws {
         XCTAssertTrue(try read("scripts/state.sh").contains("profile: \"\(BackendProfile.video)\""))
     }
+
+    func testAuphonicScriptWritesTheMarkersAHandoverKeeps() throws {
+        let script = try read("scripts/auphonic.sh")
+        XCTAssertTrue(script.contains("> \(EpisodeFile.auphonicProduction)"))
+        XCTAssertTrue(script.contains("\"\(EpisodeFile.auphonicPublishedPrefix)${uuid}\""))
+    }
 }

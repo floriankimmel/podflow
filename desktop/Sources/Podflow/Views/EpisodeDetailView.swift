@@ -6,6 +6,7 @@ struct EpisodeDetailView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var settings: SettingsStore
     @State private var deleting: Episode?
+    @State private var confirmingHandover = false
 
     private var running: Bool { model.isRunning(episode) }
     private var phase: EpisodePhase { episode.phase }
@@ -30,6 +31,28 @@ struct EpisodeDetailView: View {
         }
         .padding(16)
         .deleteEpisodeDialog(episode: $deleting)
+        .confirmationDialog(
+            "Episode #\(episode.number) übergeben?",
+            isPresented: $confirmingHandover,
+            titleVisibility: .visible
+        ) {
+            Button("Übergeben") { Task { await model.handOver(episode) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(handoverMessage)
+        }
+    }
+
+    private var handoverMessage: String {
+        var text = "Podflow lädt die Episode auf den Podcast-Server. Danach kann sie auf einem anderen Mac übernommen werden und liegt hier nicht mehr in der Liste."
+        if episode.status(of: StepID.auphonicUpload) != .done {
+            text += " Das Video ist noch nicht bei Auphonic und wird mit hochgeladen. Das kann dauern."
+        }
+        return text
+    }
+
+    private var canHandOver: Bool {
+        episode.isLocal && !phase.isPublished && model.connection == .connected && model.activeRun == nil
     }
 
     private var header: some View {
@@ -51,6 +74,9 @@ struct EpisodeDetailView: View {
             }
             if !running {
                 Menu {
+                    if canHandOver {
+                        Button("Episode übergeben …") { confirmingHandover = true }
+                    }
                     Button("Episode löschen …", role: .destructive) { deleting = episode }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -76,11 +102,15 @@ struct EpisodeDetailView: View {
 
     @ViewBuilder
     private var content: some View {
-        if !episode.isLocal {
+        if running, let kind = model.activeRun?.kind, kind == .handOver || kind == .takeOver {
+            progressPanel(title: kind == .handOver ? "Die Episode wird übergeben …" : "Die Episode wird übernommen …")
+        } else if !episode.isLocal, let handover = episode.handover {
+            takeOverPanel(handover)
+        } else if !episode.isLocal {
             infoPanel(
                 symbol: "laptopcomputer.slash",
                 title: "Diese Episode liegt auf einem anderen Mac",
-                text: "Du siehst hier den Fortschritt. Bearbeiten und veröffentlichen geht nur dort, wo die Episode angelegt wurde."
+                text: "Du siehst hier den Fortschritt. Bearbeiten und veröffentlichen geht nur auf dem Mac mit der Episode. Von dort kann sie dir übergeben werden."
             )
         } else if running, model.activeRun?.mode == .prepare || phase == .preparing || phase == .notStarted {
             progressPanel(title: "Die Episode wird vorbereitet …")
@@ -112,6 +142,26 @@ struct EpisodeDetailView: View {
             Text(text).foregroundStyle(.secondary)
             Button(button) {
                 Task { await model.startPrepare(episode) }
+            }
+            .buttonStyle(GlassButtonStyle(prominent: true))
+            .disabled(model.activeRun != nil)
+            if model.activeRun != nil {
+                Text("Gerade läuft eine andere Episode.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+
+    private func takeOverPanel(_ handover: BackendHandover) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Die Episode wartet auf dich", systemImage: "arrow.down.circle")
+                .font(.title3.weight(.semibold))
+            Text("\(handover.from.isEmpty ? "Ein anderer Mac" : handover.from) hat die Episode übergeben. Beim Übernehmen lädt Podflow ihre Dateien vom Podcast-Server auf diesen Mac. Danach machst du hier weiter.")
+                .foregroundStyle(.secondary)
+            Button("Übernehmen") {
+                Task { await model.takeOver(episode) }
             }
             .buttonStyle(GlassButtonStyle(prominent: true))
             .disabled(model.activeRun != nil)

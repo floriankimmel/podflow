@@ -8,9 +8,21 @@ import SwiftUI
 final class AppModel: ObservableObject {
     typealias ConnectionState = EpisodeCatalog.Connection
 
+    /// One thing at a time: a pipeline run or a handover transfer.
     struct ActiveRun: Equatable {
+        enum Kind: Equatable {
+            case run(RunMode)
+            case handOver
+            case takeOver
+        }
+
         var episodeNumber: String
-        var mode: RunMode
+        var kind: Kind
+
+        var mode: RunMode? {
+            if case .run(let mode) = kind { return mode }
+            return nil
+        }
     }
 
     @Published var episodes: [Episode] = []
@@ -166,6 +178,65 @@ final class AppModel: ObservableObject {
         await refresh()
     }
 
+    // MARK: Handover
+
+    /// This Mac's name, shown to the other host as who handed over.
+    static var hostName: String { Host.current().localizedName ?? ProcessInfo.processInfo.hostName }
+
+    private var handover: EpisodeHandover {
+        EpisodeHandover(store: store, backend: backend, ftp: CurlFTP(
+            host: settings.ftpHost, port: settings.ftpPort,
+            user: settings.secret(.ftpUser), password: settings.secret(.ftpPassword)))
+    }
+
+    private var ftpMissing: Bool {
+        settings.ftpHost.isEmpty || settings.secret(.ftpUser).isEmpty || settings.secret(.ftpPassword).isEmpty
+    }
+
+    /// Uploads the episode to the podcast server for the other host; it then
+    /// shows here as "on another Mac".
+    func handOver(_ episode: Episode) async {
+        await transfer(.handOver, episode) { [handover] progress in
+            try await handover.handOver(episode, from: Self.hostName, progress: progress)
+        }
+    }
+
+    /// Downloads an episode the other host handed over.
+    func takeOver(_ episode: Episode) async {
+        await transfer(.takeOver, episode) { [handover] progress in
+            try await handover.takeOver(episode, progress: progress)
+        }
+    }
+
+    private func transfer(
+        _ kind: ActiveRun.Kind,
+        _ episode: Episode,
+        _ work: @escaping (@escaping (String) -> Void) async throws -> Void
+    ) async {
+        guard activeRun == nil else { return }
+        lastError = nil
+        guard !ftpMissing else {
+            lastError = "In den Einstellungen fehlt noch: FTP-Zugang."
+            return
+        }
+        let name = kind == .handOver ? "Übergabe" : "Übernahme"
+        activeRun = ActiveRun(episodeNumber: episode.id, kind: kind)
+        runLog = []
+        let started = Date()
+        log(kind == .handOver ? "handover_start" : "takeover_start", episode: episode.id, message: "\(name) gestartet")
+        do {
+            try await work { [weak self] line in self?.appendLog(line) }
+            log(kind == .handOver ? "handover_done" : "takeover_done", episode: episode.id,
+                message: "\(name) fertig nach \(Self.duration(since: started))")
+        } catch {
+            lastError = "\(name) fehlgeschlagen: \(error.localizedDescription)"
+            log(kind == .handOver ? "handover_failed" : "takeover_failed", .error, episode: episode.id,
+                message: lastError ?? "", detail: runLog.joined(separator: "\n"))
+        }
+        activeRun = nil
+        await refresh()
+    }
+
     // MARK: Runs
 
     func startPrepare(_ episode: Episode) async {
@@ -190,7 +261,7 @@ final class AppModel: ObservableObject {
         _ work: @escaping (@escaping @Sendable (String) -> Void) async throws -> EpisodeState
     ) async {
         guard activeRun == nil else { return }
-        activeRun = ActiveRun(episodeNumber: episode.id, mode: mode)
+        activeRun = ActiveRun(episodeNumber: episode.id, kind: .run(mode))
         runLog = []
         lastError = nil
         startPolling()

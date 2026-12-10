@@ -24,6 +24,17 @@ final class FakeBackend: BackendClientProtocol, @unchecked Sendable {
         if let eventError { throw eventError }
         events.append(event)
     }
+    private(set) var offered: [(number: String, handover: BackendHandover)] = []
+    private(set) var cleared: [String] = []
+    var handoverError: Error?
+    func offerHandover(number: String, handover: BackendHandover) async throws {
+        if let handoverError { throw handoverError }
+        offered.append((number, handover))
+    }
+    func clearHandover(number: String) async throws {
+        if let handoverError { throw handoverError }
+        cleared.append(number)
+    }
 }
 
 @MainActor
