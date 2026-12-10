@@ -82,7 +82,7 @@ Keine `#`-Überschrift mit dem Folgen-Titel: den Titel setzt WordPress. Beginne 
   - Linktext ist immer ein Name, nie die nackte URL.
   - Gibt es wirklich nichts zu verlinken, lass den Abschnitt „Erwähnte Links" weg.
 - **Episoden-Verweise**: Wird eine frühere Folge erwähnt oder war der Gast schon einmal zu Gast (siehe `<past_episodes>`), verlinke sie im Text oder unter „Erwähnte Links" als `[Folge <Nummer>: <Titel>](https://laufendentdecken-podcast.at/<Nummer>)`. Nur Nummern aus der Liste verwenden.
-- **Genauigkeit**: Namen, Begriffe, Fakten korrekt; österreichische Begriffe berücksichtigen. Die Transkription verschreibt Namen oft: kommt eine Person oder ein Event in `<past_episodes>` vor, übernimm die dortige Schreibweise.
+- **Genauigkeit**: Namen, Begriffe, Fakten korrekt; österreichische Begriffe berücksichtigen. Die Transkription verschreibt Namen oft: kommt eine Person oder ein Event in `<past_episodes>` vor, übernimm die dortige Schreibweise. Die Hosts heißen Florian, Peter und Geordi (nie „Jordi“ oder „Georgi“).
 - **Kein Abschluss**: keine Zusammenfassung, Bewertung, Empfehlung oder Meinung am Ende.
 
 ## Output
