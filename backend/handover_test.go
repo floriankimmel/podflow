@@ -1,8 +1,10 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"testing"
 )
 
@@ -28,12 +30,12 @@ func TestHandoverSetAndClear(t *testing.T) {
 	}
 
 	rec := request(t, s, http.MethodPost, "/episodes/393/handover", testKey,
-		Handover{Dir: "podflow-handover/393-abc", From: "geordi"})
+		Handover{Dir: "podflow-handover/393-abc", From: "geordi", Owner: "id-1"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("set = %d %s", rec.Code, rec.Body)
 	}
 	ep := getEpisode(t, s, "393")
-	if ep.Handover == nil || ep.Handover.Dir != "podflow-handover/393-abc" || ep.Handover.From != "geordi" || ep.Handover.At == "" {
+	if ep.Handover == nil || ep.Handover.Dir != "podflow-handover/393-abc" || ep.Handover.From != "geordi" || ep.Handover.Owner != "id-1" || ep.Handover.At == "" {
 		t.Fatalf("handover = %+v", ep.Handover)
 	}
 	if ep.Title != "Readiness" {
@@ -76,5 +78,28 @@ func TestHandoverListedAndDeletedWithEpisode(t *testing.T) {
 	request(t, s, http.MethodPost, "/episodes/394/metadata", testKey, Metadata{Title: "again"})
 	if ep := getEpisode(t, s, "394"); ep.Handover != nil {
 		t.Fatalf("handover survived delete: %+v", ep.Handover)
+	}
+}
+
+func TestHandoverOwnerColumnAddedToOldTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(schema + `CREATE TABLE handovers (episode_number TEXT PRIMARY KEY, dir TEXT NOT NULL,
+		from_host TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	store, err := NewStore(path)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	defer store.Close()
+	ep, err := store.SetHandover("1", Handover{Dir: "d", Owner: "o"})
+	if err != nil || ep.Handover.Owner != "o" {
+		t.Fatalf("set after migrate = %+v, %v", ep, err)
 	}
 }

@@ -73,8 +73,8 @@ type stepReport struct {
 //	DELETE /episodes/{number}          delete episode with steps
 //	POST   /episodes/{number}/steps    upsert a step status (creates episode on first report)
 //	POST   /episodes/{number}/metadata upsert metadata (profile, title, ...)
-//	POST   /episodes/{number}/handover offer the episode to the other host
-//	DELETE /episodes/{number}/handover withdraw the offer (taken over)
+//	POST   /episodes/{number}/handover record the episode's copy on the FTP and its owner
+//	DELETE /episodes/{number}/handover forget the copy
 //
 // The episode number in the path is the episode's identity; it overrides any
 // episodeNumber in the request body.

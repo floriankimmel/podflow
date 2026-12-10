@@ -91,12 +91,16 @@ func (s *Store) migrate() error {
 		if err := s.migrateFromSlugIdentity(); err != nil {
 			return err
 		}
-		_, err = s.db.Exec(eventsSchema + handoverSchema)
-		return err
+		if _, err = s.db.Exec(eventsSchema + handoverSchema); err != nil {
+			return err
+		}
+		return s.migrateHandovers()
 	}
 	// The content table held shared text artifacts nobody wrote; drop it.
-	_, err = s.db.Exec(schema + eventsSchema + handoverSchema + `DROP TABLE IF EXISTS content;`)
-	return err
+	if _, err = s.db.Exec(schema + eventsSchema + handoverSchema + `DROP TABLE IF EXISTS content;`); err != nil {
+		return err
+	}
+	return s.migrateHandovers()
 }
 
 func (s *Store) hasColumn(table, column string) (bool, error) {
