@@ -10,6 +10,16 @@ import (
 )
 
 var _ = Describe("ResolvedBackend", func() {
+	// The shell (direnv) may export the real values: start every spec without them.
+	BeforeEach(func() {
+		for _, name := range []string{"PODFLOW_BACKEND_URL", "PODFLOW_WORKSPACE_KEY", "TEST_WS_KEY"} {
+			if value, ok := os.LookupEnv(name); ok {
+				os.Unsetenv(name)
+				DeferCleanup(os.Setenv, name, value)
+			}
+		}
+	})
+
 	AfterEach(func() {
 		os.Unsetenv("PODFLOW_BACKEND_URL")
 		os.Unsetenv("PODFLOW_WORKSPACE_KEY")
