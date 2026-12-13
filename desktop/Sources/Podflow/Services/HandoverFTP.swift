@@ -19,7 +19,8 @@ enum FTPError: LocalizedError, Equatable {
     }
 }
 
-/// FTP through the system curl. The login goes to curl in a config file only
+/// FTP over explicit TLS (`--ssl-reqd`) through the system curl: the podcast
+/// server refuses logins without TLS. The login goes to curl in a config file only
 /// the user can read (`-K`), never on the command line, where other
 /// processes could read it.
 struct CurlFTP: FTPTransport {
@@ -74,7 +75,7 @@ struct CurlFTP: FTPTransport {
 
         let process = Process()
         process.executableURL = curl
-        process.arguments = ["-sS", "--fail", "--connect-timeout", "20", "-K", configFile.path] + arguments
+        process.arguments = ["-sS", "--fail", "--ssl-reqd", "--connect-timeout", "20", "-K", configFile.path] + arguments
         let stderr = Pipe()
         process.standardError = stderr
         process.standardOutput = FileHandle.nullDevice
