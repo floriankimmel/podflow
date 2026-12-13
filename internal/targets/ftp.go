@@ -1,6 +1,7 @@
 package targets
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"
 	"log"
@@ -12,11 +13,19 @@ import (
 	"github.com/jlaffaye/ftp"
 )
 
+// dial connects with explicit TLS (AUTH TLS): the podcast server refuses
+// logins without it (proftpd TLSRequired).
+func dial(ftpConfig config.FTP) (*ftp.ServerConn, error) {
+	return ftp.Dial(ftpConfig.Host+":"+ftpConfig.Port,
+		ftp.DialWithTimeout(5*time.Second),
+		ftp.DialWithExplicitTLS(&tls.Config{ServerName: ftpConfig.Host, MinVersion: tls.VersionTLS12}))
+}
+
 func FtpDownload(step config.Step) error {
 	ftpConfig := step.Download
 	filesToDownload := ftpConfig.Files
 
-	c, err := ftp.Dial(ftpConfig.Host+":"+ftpConfig.Port, ftp.DialWithTimeout(5*time.Second))
+	c, err := dial(ftpConfig)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -62,7 +71,7 @@ func FtpUpload(step config.Step) error {
 	ftpConfig := step.FTP
 	filesToUpload := ftpConfig.Files
 
-	c, err := ftp.Dial(ftpConfig.Host+":"+ftpConfig.Port, ftp.DialWithTimeout(5*time.Second))
+	c, err := dial(ftpConfig)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -106,7 +115,7 @@ func FtpDelete(step config.Step) error {
 	ftpConfig := step.FTP
 	filesToDelete := ftpConfig.Delete
 
-	c, err := ftp.Dial(ftpConfig.Host+":"+ftpConfig.Port, ftp.DialWithTimeout(5*time.Second))
+	c, err := dial(ftpConfig)
 	if err != nil {
 		log.Fatal(err)
 	}
