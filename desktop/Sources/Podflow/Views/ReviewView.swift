@@ -81,12 +81,23 @@ struct ReviewView: View {
 
     private var shownotesTab: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextEditor(text: $session.draft.shownotes)
-                .font(.body.monospaced())
-                .scrollContentBackground(.hidden)
-                .padding(8)
-                .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
-                .disabled(!editable)
+            Group {
+                if editable {
+                    TextEditor(text: $session.draft.shownotes)
+                        .scrollContentBackground(.hidden)
+                } else {
+                    // A disabled TextEditor does not scroll, so published shownotes are plain text.
+                    ScrollView {
+                        Text(session.draft.shownotes)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .padding(.horizontal, 5)
+                    }
+                }
+            }
+            .font(.body.monospaced())
+            .padding(8)
+            .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
             HStack {
                 Text(editable ? "Änderungen werden automatisch gespeichert." : "Nach dem Veröffentlichen nicht mehr änderbar.")
                     .font(.caption).foregroundStyle(.secondary)
