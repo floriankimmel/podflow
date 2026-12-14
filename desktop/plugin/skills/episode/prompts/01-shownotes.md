@@ -27,6 +27,15 @@ Bisher veröffentlichte Folgen, eine pro Zeile als `<Nummer> – <Titel>` (neues
 {{past_episodes}}
 </past_episodes>
 
+## Schritt 0 — Shownotes-Versprechen sammeln
+
+Geh die Transkription einmal nur danach durch, wo jemand ankündigt, etwas in die Shownotes zu geben: „das geben/packen/tun wir in die Shownotes", „kommt in die Shownotes", „findet ihr in den Shownotes", „verlinken wir", „Link gibt's unten", „schreiben wir euch dazu" und ähnliche Formulierungen (auch verschrieben, z. B. „Show Notes", „Schaunotes"). Notiere für jede Stelle, was genau gemeint ist: Name des Produkts, Buchs, Rennens, der Person, Studie, App oder früheren Folge. Ergibt sich das „das" erst aus den Sätzen davor, lies dort nach.
+
+Jedes dieser Versprechen muss in den Shownotes eingelöst werden:
+- Such die passende URL (Websuche): offizielle Seite, bei Produkten die Produktseite, bei Rennen die Event-Seite, bei Studien die Studie selbst, bei früheren Folgen die Folge aus `<past_episodes>`. Übernimm nur URLs, die du tatsächlich gefunden hast; erfinde oder rate keine.
+- Setz den Eintrag unter „Erwähnte Links", auch wenn er sonst unter die Nicht-verlinken-Regeln fiele: was wir versprochen haben, kommt rein.
+- Findest du keine verlässliche URL, schreib den Eintrag ohne Link als `- <Name> (⚠️ Link fehlt)`, damit er im Review auffällt.
+
 ## Schritt 1 — Folgen-Typ bestimmen
 
 - **Interview-Episode**: ein Gast wird vorgestellt, Fragen werden gestellt, Gast berichtet über Erfahrung/Expertise.
@@ -80,7 +89,8 @@ Keine `#`-Überschrift mit dem Folgen-Titel: den Titel setzt WordPress. Beginne 
   - Bei Produkttests auf die Produktseite verlinken, nicht auf die Startseite der Marke.
   - Nicht verlinken: Dienste, die nur nebenbei fallen (Strava, Komoot, TrainingPeaks u. ä.), Arbeitgeber, Unis, Behörden und Vereine, die nur im Lebenslauf vorkommen.
   - Linktext ist immer ein Name, nie die nackte URL.
-  - Gibt es wirklich nichts zu verlinken, lass den Abschnitt „Erwähnte Links" weg.
+  - Alles aus Schritt 0 steht in „Erwähnte Links", ohne Ausnahme.
+  - Gibt es wirklich nichts zu verlinken und kein Versprechen aus Schritt 0, lass den Abschnitt „Erwähnte Links" weg.
 - **Episoden-Verweise**: Wird eine frühere Folge erwähnt oder war der Gast schon einmal zu Gast (siehe `<past_episodes>`), verlinke sie im Text oder unter „Erwähnte Links" als `[Folge <Nummer>: <Titel>](https://laufendentdecken-podcast.at/<Nummer>)`. Nur Nummern aus der Liste verwenden.
 - **Genauigkeit**: Namen, Begriffe, Fakten korrekt; österreichische Begriffe berücksichtigen. Die Transkription verschreibt Namen oft: kommt eine Person oder ein Event in `<past_episodes>` vor, übernimm die dortige Schreibweise. Die Hosts heißen Florian, Peter und Geordi (nie „Jordi“ oder „Georgi“).
 - **Kein Abschluss**: keine Zusammenfassung, Bewertung, Empfehlung oder Meinung am Ende.
