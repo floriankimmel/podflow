@@ -144,7 +144,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		var e Event
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256*1024)).Decode(&e); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid json"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: errInvalidJSON})
 			return
 		}
 		stored, err := s.store.AddEvent(e)

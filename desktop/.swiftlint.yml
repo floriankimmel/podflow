@@ -1,0 +1,24 @@
+included:
+  - Sources
+  - Tests
+excluded:
+  - .build
+  - DerivedData
+  - Pods
+  - Carthage
+# Rules with many existing violations: warn instead of rewrite.
+line_length:
+  warning: 120
+  error: 1000
+  ignores_urls: true
+  ignores_comments: true
+  ignores_interpolated_strings: true
+identifier_name:
+  min_length: 1
+large_tuple: warning
+force_try: warning
+nesting:
+  type_level: 2
+# Existing String(decoding:) calls take non-optional Data and must stay lossy.
+disabled_rules:
+  - optional_data_string_conversion

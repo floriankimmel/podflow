@@ -100,7 +100,6 @@ final class LineBuffer: @unchecked Sendable {
     }
 }
 
-
 final class OutputBox: @unchecked Sendable {
     private let lock = NSLock()
     private var text = ""
@@ -158,7 +157,7 @@ struct ClaudeSetup {
             "\(home)/.local/bin/claude",
             "\(home)/.claude/local/claude",
             "/opt/homebrew/bin/claude",
-            "/usr/local/bin/claude",
+            "/usr/local/bin/claude"
         ]
         if let found = candidates.first(where: { fileManager.isExecutableFile(atPath: $0) }) { return found }
         for directory in (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":") {
