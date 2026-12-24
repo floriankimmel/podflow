@@ -27,7 +27,7 @@ func NewServer(store *Store, workspaceKey string) *Server {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	writeJSON(w, http.StatusOK, map[string]string{statusKey: "ok"})
 }
 
 // auth checks the shared workspace key (X-Workspace-Key or Authorization: Bearer).
@@ -114,7 +114,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 			serverError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+		writeJSON(w, http.StatusOK, map[string]string{statusKey: "deleted"})
 
 	case sub == "steps" && r.Method == http.MethodPost:
 		var report stepReport
@@ -171,7 +171,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 			serverError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
+		writeJSON(w, http.StatusOK, map[string]string{statusKey: "cleared"})
 
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "not found"})
@@ -193,4 +193,5 @@ func serverError(w http.ResponseWriter, err error) {
 const (
 	errorKey       = "error"
 	errInvalidJSON = "invalid json"
+	statusKey      = "status"
 )
