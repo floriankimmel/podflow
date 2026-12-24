@@ -41,7 +41,7 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		if s.workspaceKey == "" ||
 			subtle.ConstantTimeCompare([]byte(key), []byte(s.workspaceKey)) != 1 {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{errorKey: "invalid workspace key"})
+			writeError(w, http.StatusUnauthorized, "invalid workspace key")
 			return
 		}
 		next(w, r)
@@ -50,7 +50,7 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 
 func (s *Server) handleEpisodes(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{errorKey: "method not allowed"})
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	episodes, err := s.store.List()
@@ -83,7 +83,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	parts := strings.SplitN(rest, "/", 2)
 	number := parts[0]
 	if number == "" {
-		writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "episode number required"})
+		writeError(w, http.StatusNotFound, "episode number required")
 		return
 	}
 	sub := ""
@@ -95,7 +95,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "" && r.Method == http.MethodGet:
 		ep, err := s.store.Get(number)
 		if errors.Is(err, ErrNotFound) {
-			writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "episode not found"})
+			writeError(w, http.StatusNotFound, "episode not found")
 			return
 		}
 		if err != nil {
@@ -107,7 +107,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "" && r.Method == http.MethodDelete:
 		err := s.store.Delete(number)
 		if errors.Is(err, ErrNotFound) {
-			writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "episode not found"})
+			writeError(w, http.StatusNotFound, "episode not found")
 			return
 		}
 		if err != nil {
@@ -119,7 +119,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "steps" && r.Method == http.MethodPost:
 		var report stepReport
 		if err := json.NewDecoder(r.Body).Decode(&report); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: errInvalidJSON})
+			writeError(w, http.StatusBadRequest, errInvalidJSON)
 			return
 		}
 		meta := report.Metadata
@@ -127,7 +127,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 		ep, err := s.store.UpsertStep(meta, report.Step, report.Status)
 		if err != nil {
 			if errors.Is(err, ErrInvalidStatus) || strings.Contains(err.Error(), "required") {
-				writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: err.Error()})
+				writeError(w, http.StatusBadRequest, err.Error())
 				return
 			}
 			serverError(w, err)
@@ -138,7 +138,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "metadata" && r.Method == http.MethodPost:
 		var meta Metadata
 		if err := json.NewDecoder(r.Body).Decode(&meta); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: errInvalidJSON})
+			writeError(w, http.StatusBadRequest, errInvalidJSON)
 			return
 		}
 		meta.EpisodeNumber = number
@@ -152,12 +152,12 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 	case sub == "handover" && r.Method == http.MethodPost:
 		var h Handover
 		if err := json.NewDecoder(r.Body).Decode(&h); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid json"})
+			writeError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
 		ep, err := s.store.SetHandover(number, h)
 		if errors.Is(err, errDirRequired) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: err.Error()})
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		if err != nil {
@@ -174,7 +174,7 @@ func (s *Server) handleEpisode(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{statusKey: "cleared"})
 
 	default:
-		writeJSON(w, http.StatusNotFound, map[string]string{errorKey: "not found"})
+		writeError(w, http.StatusNotFound, "not found")
 	}
 }
 
@@ -184,9 +184,14 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// writeError sends msg as the response's error field.
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{errorKey: msg})
+}
+
 func serverError(w http.ResponseWriter, err error) {
 	log.Printf("server error: %v", err)
-	writeJSON(w, http.StatusInternalServerError, map[string]string{errorKey: "internal error"})
+	writeError(w, http.StatusInternalServerError, "internal error")
 }
 
 // errorKey is the JSON field carrying error messages in responses.

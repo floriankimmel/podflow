@@ -144,13 +144,13 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		var e Event
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256*1024)).Decode(&e); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: errInvalidJSON})
+			writeError(w, http.StatusBadRequest, errInvalidJSON)
 			return
 		}
 		stored, err := s.store.AddEvent(e)
 		if err != nil {
 			if strings.Contains(err.Error(), "required") {
-				writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: err.Error()})
+				writeError(w, http.StatusBadRequest, err.Error())
 				return
 			}
 			serverError(w, err)
@@ -175,6 +175,6 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, events)
 	default:
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{errorKey: "method not allowed"})
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
