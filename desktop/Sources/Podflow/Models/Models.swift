@@ -224,8 +224,37 @@ struct EpisodeState: Codable, Equatable, Sendable {
         steps[StepID.auphonicPublish]?.data?[StepID.youtubeURLKey]
     }
 
+    /// Size and duration of the finished video upload, nil until it is done.
+    var upload: UploadStats? {
+        guard let data = steps[StepID.auphonicUpload]?.data,
+              let bytes = data[StepID.uploadBytesKey].flatMap(Double.init),
+              let seconds = data[StepID.uploadSecondsKey].flatMap(Double.init),
+              bytes > 0, seconds > 0 else { return nil }
+        return UploadStats(bytes: bytes, seconds: seconds)
+    }
+
     var phase: EpisodePhase {
         EpisodePhase.derive(started: !steps.isEmpty, status: status(of:))
+    }
+}
+
+/// A finished video upload to Auphonic, as measured by curl.
+struct UploadStats: Equatable, Sendable {
+    var bytes: Double
+    var seconds: Double
+
+    private static let german = Locale(identifier: "de_AT")
+
+    /// "6,9 GB", below 1 GB "850,0 MB".
+    var size: String {
+        bytes >= 1e9
+            ? String(format: "%.1f GB", locale: Self.german, bytes / 1e9)
+            : String(format: "%.1f MB", locale: Self.german, bytes / 1e6)
+    }
+
+    /// Average speed, "30,4 Mbit/s".
+    var speed: String {
+        String(format: "%.1f Mbit/s", locale: Self.german, bytes * 8 / 1e6 / seconds)
     }
 }
 

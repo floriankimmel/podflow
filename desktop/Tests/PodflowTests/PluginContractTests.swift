@@ -69,6 +69,24 @@ final class PluginContractTests: XCTestCase {
         XCTAssertTrue(try read("scripts/state.sh").contains("profile: \"\(BackendProfile.video)\""))
     }
 
+    func testAuphonicScriptStoresTheUploadStatsTheAppLogs() throws {
+        let script = try read("scripts/auphonic.sh")
+        for key in [StepID.uploadBytesKey, StepID.uploadSecondsKey] {
+            XCTAssertTrue(script.contains("put \(StepID.auphonicUpload) \(key) "), "auphonic.sh does not store \(key)")
+        }
+    }
+
+    func testUploadStatsComeFromTheUploadStepData() {
+        var state = EpisodeState(number: "395", title: "T", type: .zencastr, audioBasename: "395_t", video: "/v.mov")
+        XCTAssertNil(state.upload)
+        state.steps[StepID.auphonicUpload] = .init(status: .inProgress, data: ["bytes": "6900000000"])
+        XCTAssertNil(state.upload)
+        state.steps[StepID.auphonicUpload]?.data?["seconds"] = "1815.25"
+        XCTAssertEqual(state.upload?.size, "6,9 GB")
+        XCTAssertEqual(state.upload?.speed, "30,4 Mbit/s")
+        XCTAssertEqual(UploadStats(bytes: 850_000_000, seconds: 60).size, "850,0 MB")
+    }
+
     func testAuphonicScriptWritesTheMarkersAHandoverKeeps() throws {
         let script = try read("scripts/auphonic.sh")
         XCTAssertTrue(script.contains("> \(EpisodeFile.auphonicProduction)"))

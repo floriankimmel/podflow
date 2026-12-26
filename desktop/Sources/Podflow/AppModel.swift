@@ -297,7 +297,7 @@ final class AppModel: ObservableObject {
         activeRun = ActiveRun(episodeNumber: episode.id, kind: .run(mode))
         runLog = []
         lastError = nil
-        startPolling()
+        startPolling(episode)
         let started = Date()
         log("run_start", episode: episode.id, message: "\(mode.rawValue) gestartet")
         do {
@@ -319,8 +319,11 @@ final class AppModel: ObservableObject {
     }
 
     private static func duration(since start: Date) -> String {
-        let seconds = Int(Date().timeIntervalSince(start))
-        return seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min \(seconds % 60) s"
+        duration(seconds: Int(Date().timeIntervalSince(start)))
+    }
+
+    private static func duration(seconds: Int) -> String {
+        seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min \(seconds % 60) s"
     }
 
     private func appendLog(_ line: String) {
@@ -328,14 +331,27 @@ final class AppModel: ObservableObject {
         if runLog.count > 500 { runLog.removeFirst(runLog.count - 500) }
     }
 
-    private func startPolling() {
+    private func startPolling(_ episode: Episode) {
         pollTask?.cancel()
+        // An upload from an earlier run is already in the log.
+        var loggedUpload = episode.folderURL.flatMap(store.readState)?.upload
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
-                self?.reloadLocalState()
+                guard let self else { return }
+                self.reloadLocalState()
+                let upload = self.episodes.first { $0.id == episode.id }?.state?.upload
+                if let upload, upload != loggedUpload {
+                    loggedUpload = upload
+                    self.logUpload(upload, episode: episode.id)
+                }
             }
         }
+    }
+
+    private func logUpload(_ upload: UploadStats, episode: String) {
+        log("upload_done", episode: episode,
+            message: "Video hochgeladen: \(upload.size) in \(Self.duration(seconds: Int(upload.seconds))) (\(upload.speed))")
     }
 
     private func stopPolling() {

@@ -80,6 +80,7 @@ check "create uses preset + basename" "PRESET1 371_test" "$(jq -rs '[.[] | selec
 check "bearer auth sent" "bearer k" "$(jq -rs '[.[] | select(.path == "/api/productions.json")][0].auth' "$LOG")"
 check "create again reuses production" "UUID1 1" "$(bash "$A" create "LEP#371 - Test" "371_test") $(jq -s '[.[] | select(.path == "/api/productions.json")] | length' "$LOG")"
 check "upload" "uploaded" "$(bash "$A" upload UUID1 video.mp4)"
+check "upload stores size and duration" "true" "$(jq '.steps.auphonic_upload.data | (.bytes | tonumber) >= 6 and (.seconds | tonumber) > 0' state.json)"
 echo "video" > "Folge; final.mp4"
 check "upload path with ; and space" "uploaded" "$(bash "$A" upload UUID1 "Folge; final.mp4")"
 echo "slow" > slow.mp4

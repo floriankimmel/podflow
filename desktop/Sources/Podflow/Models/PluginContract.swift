@@ -26,6 +26,9 @@ enum StepID {
 
     /// Key under which `auphonic_publish` stores the YouTube URL.
     static let youtubeURLKey = "youtubeUrl"
+    /// Keys under which `auphonic.sh upload` stores the finished transfer.
+    static let uploadBytesKey = "bytes"
+    static let uploadSecondsKey = "seconds"
 }
 
 /// Files in an episode folder.

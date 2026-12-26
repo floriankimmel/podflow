@@ -79,7 +79,8 @@ case "$cmd" in
 
   upload)
     # Large videos take longer than one command may run, so curl runs in the
-    # background and later calls wait for the same transfer.
+    # background and later calls wait for the same transfer. The code file
+    # holds "<http code> <bytes sent> <seconds>".
     uuid="$1"; file="$2"; max="${3:-540}"; waited=0
     [ -f "$file" ] || { echo "auphonic: no such file: $file" >&2; exit 2; }
     pidfile=".auphonic-upload-${uuid}.pid"; codefile=".auphonic-upload-${uuid}.code"; outfile=".auphonic-upload-${uuid}.json"
@@ -87,7 +88,7 @@ case "$cmd" in
     if [ ! -f "$codefile" ] && ! running; then
       rm -f "$outfile"
       ( trap '' HUP
-        code="$(curl -sS -L -o "$outfile" -w '%{http_code}' -X POST "${AUTH[@]}" \
+        code="$(curl -sS -L -o "$outfile" -w '%{http_code} %{size_upload} %{time_total}' -X POST "${AUTH[@]}" \
           --form "input_file=@\"${file}\"" "${BASE}/api/production/${uuid}/upload.json" 2>/dev/null)" || code="000"
         echo "$code" > "${codefile}.tmp" && mv "${codefile}.tmp" "$codefile"
       ) < /dev/null > /dev/null 2>&1 &
@@ -103,7 +104,7 @@ case "$cmd" in
       if [ "$waited" -ge "$max" ]; then echo "uploading"; exit 3; fi
       sleep "$POLL"; waited=$((waited + POLL))
     done
-    code="$(cat "$codefile")"
+    read -r code bytes seconds < "$codefile"
     rm -f "$codefile" "$pidfile"
     if [ "$code" -lt 200 ] || [ "$code" -ge 400 ]; then
       echo "auphonic: upload failed (HTTP ${code}): $(head -c 500 "$outfile" 2>/dev/null)" >&2
@@ -111,6 +112,11 @@ case "$cmd" in
     fi
     jq -er '.data.uuid' "$outfile" > /dev/null || { echo "auphonic: unexpected upload response" >&2; rm -f "$outfile"; exit 1; }
     rm -f "$outfile"
+    # The app logs size and speed from these; never fail a finished upload over them.
+    if [ -n "$bytes" ] && [ -n "$seconds" ]; then
+      state="$(dirname "$0")/state.sh"
+      { bash "$state" put auphonic_upload bytes "$bytes" && bash "$state" put auphonic_upload seconds "$seconds"; } || true
+    fi
     echo "uploaded"
     ;;
 
