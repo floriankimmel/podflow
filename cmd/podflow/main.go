@@ -132,6 +132,24 @@ func main() {
 				},
 			},
 			{
+				Name:      "update-images",
+				Usage:     "Replace the Cover and featured image of a published episode",
+				ArgsUsage: "<publish.json>",
+				Action: func(c *cli.Context) error {
+					if c.NArg() != 1 {
+						return cli.Exit("usage: podflow update-images <publish.json>", 2)
+					}
+					input, err := cmd.ReadEpisodeInput(c.Args().First())
+					if err != nil {
+						return cli.Exit(" Error: "+err.Error(), 2)
+					}
+					if err := cmd.UpdateImages(input, state.StateFile{}, config.Dir()); err != nil {
+						return cli.Exit(" Error: "+err.Error(), 1)
+					}
+					return nil
+				},
+			},
+			{
 				Name:  "archive",
 				Usage: "archive episodes that have already been published",
 				Action: func(cCtx *cli.Context) error {

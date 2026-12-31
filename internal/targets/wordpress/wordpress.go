@@ -175,8 +175,8 @@ func ScheduleEpisode(site Site, post Post, ids IDs, save func(IDs) error) (IDs, 
 			return wp(map[string]any{"content": content})
 		}},
 		{"release date", func() error { return wp(map[string]any{"status": "future", "date": post.ReleaseDate}) }},
-		{"featured image", func() error { return wp(map[string]any{"featured_media": ids.FeaturedMediaID}) }},
-		{"poster", func() error { return podlove(map[string]any{"poster": post.CoverURL, "episode_poster": post.CoverURL}) }},
+		{"featured image", func() error { return wp(map[string]any{featuredMediaKey: ids.FeaturedMediaID}) }},
+		{"poster", func() error { return podlove(posterFields(post.CoverURL)) }},
 		{"assets", func() error { return api.enableAssets(ids.PodloveID, audioAssetIDs...) }},
 		{"chapter markers", func() error { return api.putChapters(ids.PodloveID, chapters) }},
 		{"SEO settings", func() error {
