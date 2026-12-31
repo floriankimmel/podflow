@@ -38,12 +38,18 @@ FEED_TAG = desktop-appcast
 NOTES ?=
 ICONSET = build/Podflow.iconset
 
-.PHONY: all app install release publish check-version test test-plugin cli icon clean run
+.PHONY: all app install sim release publish check-version test test-plugin cli icon clean run
 
 all: app
 
+# Swift tests run with all outside services simulated (Tests/sim), including
+# a whole episode from creation to replaced images.
 test: $(CLI) test-plugin
-	$(SWIFT) test
+	Tests/sim/run.sh $(SWIFT) test
+
+# The app itself against the simulated services: publish as much as you like.
+sim: app
+	Tests/sim/run.sh $(APP)/Contents/MacOS/Podflow
 
 test-plugin:
 	bash Tests/plugin/run.sh

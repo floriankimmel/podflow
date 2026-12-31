@@ -5,7 +5,7 @@ import Combine
 /// Secrets reach the plugin and the CLI only as environment variables of a run.
 @MainActor
 final class SettingsStore: ObservableObject {
-    static let shared = SettingsStore()
+    static let shared = Simulation.current?.settings() ?? SettingsStore()
 
     private let defaults: UserDefaults
     private let keychain: KeychainStoring

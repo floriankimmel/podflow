@@ -27,6 +27,11 @@ linters:
       - path: _test\.go
         linters:
           - goconst
+      # Test server in a temporary folder of its own.
+      - path: desktop/Tests/sim/
+        linters:
+          - goconst
+          - gosec
     presets:
       - comments
       - common-false-positives

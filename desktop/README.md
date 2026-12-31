@@ -83,10 +83,33 @@ Episodes live in `~/Podflow/<number>/` (folder can be changed in the settings, â
    tags go to Auphonic, the production is released, the YouTube link is added
    to the shownotes, and `podflow publish` uploads the cover and schedules the
    WordPress post (including Yoast focus keyword and meta description).
+5. **Replace images** (optional, once published): pick another cover or
+   featured image, or swap the two, then "Bilder aktualisieren". The app runs
+   `podflow update-images` directly, without Claude; texts and release date
+   stay. The YouTube thumbnail and the cover inside the audio files do not change.
 
 Every step records its status in `state.json`. A failed or interrupted run
 resumes at the first unfinished step; the video is not uploaded twice. Step
 status is also sent to the shared backend so both hosts see progress.
+
+## Simulation
+
+`Tests/sim/run.sh <command>` runs a command with every outside service
+simulated on this Mac: Auphonic with YouTube, WordPress with Podlove, the
+podcast FTP (with TLS), a real backend with an empty database, and a scripted
+`claude` that runs the plugin's steps with fixed texts. Nothing leaves the Mac
+and nothing costs money.
+
+```sh
+make sim    # the app against the simulation; the website address is printed
+make test   # includes whole simulated episodes (SimulatedEpisodeTests)
+```
+
+`make sim` uses its own settings, secrets and episodes folder; the real ones
+are not touched. `/` on the printed address shows the website posts,
+`/sim/state` everything the services received. `KEEP_SIM=1` keeps the folder,
+`PODFLOW_SNAPSHOTS=<folder>` lets the tests save pictures of the publish tab.
+It does not check the texts Claude writes or changes in the real services.
 
 ## Layout
 
@@ -98,6 +121,7 @@ plugin/                      Claude Code plugin shipped inside the app
 Sources/Podflow/             app (models, services, views)
 Tests/PodflowTests/          Swift tests
 Tests/plugin/                script tests against a stub Auphonic server
+Tests/sim/                   simulated services for whole episodes
 ```
 
 Run the plugin without the app, in an episode folder:
