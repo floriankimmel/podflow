@@ -168,6 +168,55 @@ final class ReviewSessionTests: XCTestCase {
         XCTAssertEqual(review.youtubeThumbnailWarning, "Kein 16:9-Format (400×400). YouTube empfiehlt 1280×720.")
     }
 
+    func testSwappingImagesKeepsTheirExtensions() throws {
+        let review = session()
+        let cover = root.appendingPathComponent("a.png"), featured = root.appendingPathComponent("b.jpg")
+        try "A".write(to: cover, atomically: true, encoding: .utf8)
+        try "B".write(to: featured, atomically: true, encoding: .utf8)
+        review.pickImage(cover, as: .cover)
+        XCTAssertFalse(review.canSwapImages)
+        review.pickImage(featured, as: .featured)
+
+        review.swapImages()
+
+        XCTAssertNil(review.saveError)
+        XCTAssertEqual(review.draft.coverFile, "cover.jpg")
+        XCTAssertEqual(review.draft.featuredFile, "wordpress.png")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("cover.jpg"), encoding: .utf8), "B")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("wordpress.png"), encoding: .utf8), "A")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("cover.png").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("wordpress.jpg").path))
+    }
+
+    func testSwappingImagesWithTheSameExtension() throws {
+        let review = session()
+        let cover = root.appendingPathComponent("a.png"), featured = root.appendingPathComponent("b.png")
+        try "A".write(to: cover, atomically: true, encoding: .utf8)
+        try "B".write(to: featured, atomically: true, encoding: .utf8)
+        review.pickImage(cover, as: .cover)
+        review.pickImage(featured, as: .featured)
+
+        review.swapImages()
+
+        XCTAssertNil(review.saveError)
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("cover.png"), encoding: .utf8), "B")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("wordpress.png"), encoding: .utf8), "A")
+    }
+
+    func testImagesCanBeUpdatedOnlyOncePublished() throws {
+        let review = session()
+        review.pickImage(try file("a.png"), as: .cover)
+        review.pickImage(try file("b.jpg"), as: .featured)
+        XCTAssertFalse(review.canUpdateImages)
+
+        review.runStatus = .init(phase: .live)
+        XCTAssertTrue(review.canUpdateImages)
+        XCTAssertTrue(review.youtubeShowsCover)
+
+        review.runStatus = .init(phase: .live, anyRunActive: true)
+        XCTAssertFalse(review.canUpdateImages)
+    }
+
     private func png(_ name: String, width: Int, height: Int) throws -> URL {
         let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
                                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,

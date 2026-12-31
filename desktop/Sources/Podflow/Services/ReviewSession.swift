@@ -92,6 +92,31 @@ final class ReviewSession: ObservableObject {
         }
     }
 
+    /// Both images are picked and nothing runs that reads them.
+    var canSwapImages: Bool { draft.hasImages && !runStatus.isRunning }
+
+    /// For picking the two images the wrong way round.
+    func swapImages() {
+        guard canSwapImages else { return }
+        do {
+            try store.swapImages(in: folder)
+            let onDisk = store.loadReviewDraft(in: folder)
+            saved.coverFile = onDisk.coverFile
+            saved.featuredFile = onDisk.featuredFile
+            draft.coverFile = onDisk.coverFile
+            draft.featuredFile = onDisk.featuredFile
+            saveError = nil
+        } catch {
+            saveError = "Bilder konnten nicht getauscht werden: \(error.localizedDescription)"
+        }
+    }
+
+    /// The images of a published episode can still be replaced online.
+    var canUpdateImages: Bool { runStatus.phase.isPublished && draft.hasImages && !runStatus.anyRunActive }
+
+    /// YouTube got the Cover as the video's thumbnail and keeps it.
+    var youtubeShowsCover: Bool { draft.youtubeThumbnailFile == nil }
+
     /// Set when the picked YouTube thumbnail is not 16:9; it is still used.
     var youtubeThumbnailWarning: String? {
         guard let name = draft.youtubeThumbnailFile,

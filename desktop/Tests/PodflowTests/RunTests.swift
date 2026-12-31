@@ -320,6 +320,59 @@ final class EpisodePipelineTests: XCTestCase {
         let written = try String(contentsOf: folder.appendingPathComponent(EpisodeFile.publishInput), encoding: .utf8)
         XCTAssertFalse(written.contains("geheim"))
     }
+
+    /// Runs `updateImages` for a published episode with a fake CLI.
+    private func updateImages(fakeCLI body: String, published: Bool = true) async throws -> (URL, OutputBox) {
+        let cli = root.appendingPathComponent("fake-cli")
+        try ("#!/bin/bash\n" + body + "\n").write(to: cli, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli.path)
+        // No Claude: the images are replaced by the CLI alone.
+        let pipeline = EpisodePipeline(store: store, runner: ClaudeRunner(
+            setup: ClaudeSetup(binaryOverride: "/nonexistent/claude"), pluginDirectory: nil, cliPath: cli.path))
+        var episode = try newEpisode()
+        let folder = episode.folderURL!
+        if published {
+            try PublishInputTests.input.write(to: folder)
+            var state = try XCTUnwrap(episode.state)
+            state.steps[StepID.scheduled] = .init(status: .done)
+            try store.writeState(state, in: folder)
+            episode.state = state
+        }
+        let log = OutputBox()
+        _ = try await pipeline.updateImages(
+            episode, coverFile: "cover.jpg", featuredFile: "wordpress.png", settings: settings, onLog: { log.append($0) })
+        return (folder, log)
+    }
+
+    func testUpdateImagesRunsTheCLIAndChangesOnlyTheImageNames() async throws {
+        let (folder, log) = try await updateImages(fakeCLI: #"echo "$@|$WP_KEY" > call.txt; echo " key=$WP_KEY""#)
+
+        let call = try String(contentsOf: folder.appendingPathComponent("call.txt"), encoding: .utf8)
+        XCTAssertEqual(call, "update-images publish.json|geheim\n")
+        XCTAssertEqual(log.value, "key=***")
+        var expected = PublishInputTests.input
+        expected.coverFile = "cover.jpg"
+        expected.featuredImageFile = "wordpress.png"
+        XCTAssertEqual(try PublishInput.read(from: folder), expected)
+    }
+
+    func testFailedImageUpdateShowsTheCLIError() async throws {
+        do {
+            _ = try await updateImages(fakeCLI: "echo ' Uploading cover'; echo ' Error: ftp: 530' >&2; exit 1")
+            XCTFail("expected error")
+        } catch let error as EpisodePipeline.PipelineError {
+            XCTAssertEqual(error, .imageUpdateFailed("ftp: 530"))
+        }
+    }
+
+    func testImagesOfAnUnpublishedEpisodeAreNotUpdated() async throws {
+        do {
+            _ = try await updateImages(fakeCLI: "exit 0", published: false)
+            XCTFail("expected error")
+        } catch let error as EpisodePipeline.PipelineError {
+            XCTAssertEqual(error, .notPublished)
+        }
+    }
 }
 
 final class ReviewTests: XCTestCase {

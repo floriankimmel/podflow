@@ -20,15 +20,16 @@ struct ReviewView: View {
     }
 
     @StateObject private var session: ReviewSession
-    @State private var tab: Tab = .shownotes
+    @State private var tab: Tab
     // Two separate states on purpose: on dismiss, SwiftUI sets `isPresented` to false *before*
     // it calls the completion handler. Deriving the binding from the slot cleared it too early,
     // so the handler found no slot and dropped the chosen image.
     @State private var pickingImage: EpisodeStore.ImageSlot = .cover
     @State private var importerShown = false
 
-    init(episode: Episode, folder: URL, store: EpisodeStore, releaseTime: String) {
+    init(episode: Episode, folder: URL, store: EpisodeStore, releaseTime: String, tab: Tab = .shownotes) {
         self.episode = episode
+        _tab = State(initialValue: tab)
         _session = StateObject(wrappedValue: ReviewSession(folder: folder, store: store, releaseTime: releaseTime))
     }
 
@@ -187,9 +188,10 @@ struct ReviewView: View {
                     }
                     Text("Die Social-Media-Texte findest du im Reiter „Social Media“ zum Kopieren.")
                         .foregroundStyle(.secondary)
+                    Divider()
+                    publishedImages
                 default:
-                    imageRow(title: "Cover", hint: "Erscheint in den Podcast-Apps und beim YouTube-Video.", file: session.draft.coverFile, slot: .cover)
-                    imageRow(title: "Beitragsbild für die Website", hint: "Das Bild über dem Beitrag in WordPress.", file: session.draft.featuredFile, slot: .featured)
+                    imageRows
                     imageRow(title: "YouTube-Thumbnail (optional)", hint: "16:9, höchstens 2 MB. Ohne Thumbnail zeigt YouTube das Cover.", file: session.draft.youtubeThumbnailFile, slot: .youtubeThumbnail, warning: session.youtubeThumbnailWarning)
                     DatePicker("Erscheint am", selection: $session.releaseDate, displayedComponents: [.date, .hourAndMinute])
                         .frame(maxWidth: 360)
@@ -215,6 +217,42 @@ struct ReviewView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var imageRows: some View {
+        imageRow(title: "Cover", hint: "Erscheint in den Podcast-Apps und beim YouTube-Video.", file: session.draft.coverFile, slot: .cover)
+        imageRow(title: "Beitragsbild für die Website", hint: "Das Bild über dem Beitrag in WordPress.", file: session.draft.featuredFile, slot: .featured)
+        if session.draft.hasImages {
+            Button("Bilder tauschen", systemImage: "arrow.up.arrow.down") { session.swapImages() }
+                .disabled(!session.canSwapImages)
+                .help("Cover und Beitragsbild vertauschen")
+        }
+    }
+
+    /// Replacing the images after publishing.
+    @ViewBuilder
+    private var publishedImages: some View {
+        imageRows
+        if running {
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("Bilder werden aktualisiert …").font(.headline)
+            }
+            RunLogView(lines: model.runLog).frame(minHeight: 120)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Button("Bilder aktualisieren") { updateImages() }
+                    .buttonStyle(GlassButtonStyle(prominent: true))
+                    .disabled(!session.canUpdateImages)
+                Text("Erst damit gehen geänderte Bilder online. Ersetzt Cover und Beitragsbild auf der Website, Texte und Termin bleiben gleich. Podcast-Apps zeigen das alte Cover eventuell noch eine Weile.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if session.youtubeShowsCover {
+                    Label("YouTube zeigt weiter das bisherige Cover. Das Thumbnail bitte in YouTube Studio ändern.", systemImage: "info.circle")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
         }
     }
 
@@ -248,6 +286,11 @@ struct ReviewView: View {
 
     private func emptyHint(_ text: String) -> some View {
         Text(text).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func updateImages() {
+        guard session.canUpdateImages, let cover = session.draft.coverFile, let featured = session.draft.featuredFile else { return }
+        Task { await model.updateImages(episode, coverFile: cover, featuredFile: featured) }
     }
 
     private func publish() {

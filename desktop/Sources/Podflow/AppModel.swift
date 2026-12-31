@@ -8,11 +8,22 @@ import SwiftUI
 final class AppModel: ObservableObject {
     typealias ConnectionState = EpisodeCatalog.Connection
 
-    /// One thing at a time: a pipeline run or taking an episode over.
+    /// One thing at a time: a pipeline run, taking an episode over or
+    /// replacing its images.
     struct ActiveRun: Equatable {
         enum Kind: Equatable {
             case run(RunMode)
             case takeOver
+            case updateImages
+
+            /// Name in the remote log.
+            var logName: String {
+                switch self {
+                case .run(let mode): return mode.rawValue
+                case .takeOver: return "takeover"
+                case .updateImages: return "update-images"
+                }
+            }
         }
 
         var episodeNumber: String
@@ -269,23 +280,31 @@ final class AppModel: ObservableObject {
     // MARK: Runs
 
     func startPrepare(_ episode: Episode) async {
-        await track(.prepare, episode) { [pipeline, settings = settings.pipelineSettings] onLog in
+        await track(.run(.prepare), episode) { [pipeline, settings = settings.pipelineSettings] onLog in
             try await pipeline.prepare(episode, settings: settings, onLog: onLog)
         }
     }
 
     func startPublish(_ episode: Episode, review: EpisodePipeline.Review) async {
-        await track(.publish, episode) { [pipeline, catalog, settings = settings.pipelineSettings] onLog in
+        await track(.run(.publish), episode) { [pipeline, catalog, settings = settings.pipelineSettings] onLog in
             let state = try await pipeline.publish(episode, review: review, settings: settings, onLog: onLog)
             await catalog.announceRelease(number: episode.number, releaseDate: review.releaseDate)
             return state
         }
     }
 
+    /// Puts the picked Cover and featured image of a published episode online.
+    func updateImages(_ episode: Episode, coverFile: String, featuredFile: String) async {
+        await track(.updateImages, episode) { [pipeline, settings = settings.pipelineSettings] onLog in
+            try await pipeline.updateImages(
+                episode, coverFile: coverFile, featuredFile: featuredFile, settings: settings, onLog: onLog)
+        }
+    }
+
     /// UI bookkeeping around one pipeline run: one run at a time, live log,
     /// live step status, error banner.
     private func track(
-        _ mode: RunMode,
+        _ kind: ActiveRun.Kind,
         _ episode: Episode,
         _ work: @escaping (@escaping @Sendable (String) -> Void) async throws -> EpisodeState
     ) async {
@@ -294,22 +313,22 @@ final class AppModel: ObservableObject {
             lastError = "\(episode.handover?.from ?? "Der andere Mac") hat die Episode übernommen."
             return
         }
-        activeRun = ActiveRun(episodeNumber: episode.id, kind: .run(mode))
+        activeRun = ActiveRun(episodeNumber: episode.id, kind: kind)
         runLog = []
         lastError = nil
         startPolling(episode)
         let started = Date()
-        log("run_start", episode: episode.id, message: "\(mode.rawValue) gestartet")
+        log("run_start", episode: episode.id, message: "\(kind.logName) gestartet")
         do {
             _ = try await work { [weak self] line in
                 Task { @MainActor in self?.appendLog(line) }
             }
             log("run_done", episode: episode.id,
-                message: "\(mode.rawValue) fertig nach \(Self.duration(since: started))")
+                message: "\(kind.logName) fertig nach \(Self.duration(since: started))")
         } catch {
             lastError = error.localizedDescription
             log("run_failed", .error, episode: episode.id,
-                message: "\(mode.rawValue) fehlgeschlagen nach \(Self.duration(since: started)): \(error.localizedDescription)",
+                message: "\(kind.logName) fehlgeschlagen nach \(Self.duration(since: started)): \(error.localizedDescription)",
                 detail: runLog.suffix(200).joined(separator: "\n"))
         }
         stopPolling()

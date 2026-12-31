@@ -29,6 +29,8 @@ struct EpisodePipeline {
         case missingSettings([String])
         case stepFailed(label: String, detail: String)
         case runFailed(String)
+        case notPublished
+        case imageUpdateFailed(String)
 
         var errorDescription: String? {
             switch self {
@@ -40,6 +42,10 @@ struct EpisodePipeline {
                 return detail.isEmpty ? "„\(label)“ ist fehlgeschlagen." : "„\(label)“ ist fehlgeschlagen: \(detail)"
             case .runFailed(let detail):
                 return detail.isEmpty ? "Der Lauf wurde mit einem Fehler beendet." : detail
+            case .notPublished:
+                return "Die Episode wurde noch nicht von Podflow veröffentlicht."
+            case .imageUpdateFailed(let detail):
+                return detail.isEmpty ? "Die Bilder konnten nicht aktualisiert werden." : "Die Bilder konnten nicht aktualisiert werden: \(detail)"
             }
         }
     }
@@ -82,6 +88,47 @@ struct EpisodePipeline {
             ftp: .init(host: settings.ftpHost, port: settings.ftpPort)
         ).write(to: folder)
         return try await run(.publish, folder: folder, environment: settings.environment, onLog: onLog)
+    }
+
+    /// Replaces the Cover and the featured image of a published episode. Runs
+    /// the bundled CLI directly, without Claude; step statuses stay as they are.
+    func updateImages(
+        _ episode: Episode,
+        coverFile: String,
+        featuredFile: String,
+        settings: Settings,
+        onLog: @escaping @Sendable (String) -> Void
+    ) async throws -> EpisodeState {
+        let (folder, state) = try local(episode, settings: settings)
+        guard state.phase.isPublished else { throw PipelineError.notPublished }
+        guard let cliPath = runner.cliPath else { throw ClaudeRunner.RunnerError.cliMissing }
+        // The rest stays as published: the audio slug and server must match
+        // what is online. Only a new file extension changes the names.
+        guard var input = try? PublishInput.read(from: folder) else { throw PipelineError.notPublished }
+        input.coverFile = coverFile
+        input.featuredImageFile = featuredFile
+        try input.write(to: folder)
+
+        let secrets = SettingsStore.Secret.allCases.compactMap { settings.environment[$0.rawValue] }
+        let result = try await ProcessRunner.run(
+            cliPath, ["update-images", EpisodeFile.publishInput],
+            environment: ProcessRunner.environment(adding: settings.environment),
+            currentDirectory: folder,
+            onOutput: { text in
+                for line in Self.lines(ClaudeRunner.redact(text, secrets: secrets)) { onLog(line) }
+            })
+        guard result.exitCode == 0 else {
+            let last = Self.lines(ClaudeRunner.redact(result.output, secrets: secrets)).last ?? ""
+            throw PipelineError.imageUpdateFailed(last.hasPrefix("Error: ") ? String(last.dropFirst(7)) : last)
+        }
+        return state
+    }
+
+    /// Non-empty lines; progress bars redraw theirs with a carriage return.
+    private static func lines(_ text: String) -> [String] {
+        text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 
     private func local(_ episode: Episode, settings: Settings) throws -> (URL, EpisodeState) {

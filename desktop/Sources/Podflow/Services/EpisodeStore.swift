@@ -198,6 +198,33 @@ struct EpisodeStore {
         try storeImage(source, base: slot.base, in: folder)
     }
 
+    /// The Cover becomes the featured image and the other way round. Each file
+    /// keeps its own extension. Does nothing unless both are picked.
+    func swapImages(in folder: URL) throws {
+        guard let cover = fileName(base: EpisodeFile.coverBase, in: folder),
+              let featured = fileName(base: EpisodeFile.featuredBase, in: folder) else { return }
+        func url(_ base: String, extensionOf name: String) -> URL {
+            folder.appendingPathComponent("\(base).\((name as NSString).pathExtension)")
+        }
+        let coverURL = folder.appendingPathComponent(cover)
+        let featuredURL = folder.appendingPathComponent(featured)
+        let newCover = url(EpisodeFile.coverBase, extensionOf: featured)
+        let staged = folder.appendingPathComponent(".swap-\(UUID().uuidString)")
+        try fileManager.moveItem(at: coverURL, to: staged)
+        do {
+            try fileManager.moveItem(at: featuredURL, to: newCover)
+            do {
+                try fileManager.moveItem(at: staged, to: url(EpisodeFile.featuredBase, extensionOf: cover))
+            } catch {
+                try? fileManager.moveItem(at: newCover, to: featuredURL)
+                throw error
+            }
+        } catch {
+            try? fileManager.moveItem(at: staged, to: coverURL)
+            throw error
+        }
+    }
+
     private func readText(_ name: String, in folder: URL) -> String {
         (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
