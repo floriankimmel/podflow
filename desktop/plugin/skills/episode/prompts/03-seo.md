@@ -29,7 +29,6 @@ Du erstellst SEO- und Plattform-Metadaten für eine Episode des Lauf-Podcasts (T
 - **OG Description** — max. 155 Zeichen, neugierig machend, 1 CTA.
 
 ### YouTube
-- **Titel** — max. 70 Zeichen, Hauptkeyword vorne, klickstark aber nicht clickbait.
 - **Beschreibung** — 150–250 Wörter: Hook (1–2 Sätze), 3–5 Stichpunkte zu den Themen, CTA + Link `https://laufendentdecken-podcast.at/{{episode_number}}`.
 - **Tags** — 10–15 kommagetrennt, Mischung aus Marke, Thema und Long-tail.
 
@@ -54,9 +53,6 @@ Marathon, Halbmarathon, 5K, 10K, Trainingsplan, Lauftechnik, Sporternährung, Re
 
 **Facebook OG Description:**
 [≤155 Zeichen]
-
-**YouTube Titel:**
-[≤70 Zeichen]
 
 **YouTube Beschreibung:**
 [150–250 Wörter inkl. Link]

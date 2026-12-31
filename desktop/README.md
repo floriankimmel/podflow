@@ -79,8 +79,8 @@ Episodes live in `~/Podflow/<number>/` (folder can be changed in the settings, â
 3. **Review** in the app: edit shownotes and social posts, copy SEO parts that
    are entered by hand (title tag, Facebook texts), read the fact-check, pick
    podcast cover, featured image and release date.
-4. **Publish** (`/podflow:episode publish`): YouTube title, description and
-   tags go to Auphonic, the production is released, the YouTube link is added
+4. **Publish** (`/podflow:episode publish`): the episode title (as YouTube
+   title) and the generated YouTube description and tags go to Auphonic, the production is released, the YouTube link is added
    to the shownotes, and `podflow publish` uploads the cover and schedules the
    WordPress post (including Yoast focus keyword and meta description).
 5. **Replace images** (optional, once published): pick another cover or

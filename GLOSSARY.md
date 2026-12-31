@@ -62,7 +62,7 @@ One post per social platform announcing the episode, posted by hand.
 _Avoid_: social media content, teasers
 
 **SEO texts**:
-Search and platform metadata for an episode: website title and meta description, focus keywords, Facebook preview texts, YouTube title, description and tags.
+Search and platform metadata for an episode: website title and meta description, focus keywords, Facebook preview texts, YouTube description and tags. The YouTube title is the episode title, not part of the SEO.
 _Avoid_: content file, metadata
 
 **Fact-check**:

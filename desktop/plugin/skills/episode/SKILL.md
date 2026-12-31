@@ -60,7 +60,7 @@ Use one subagent per file so each works from a clean context. Give each subagent
 | `generate_seo` | `03-seo.md` | `{{text}}` ← `transcript.txt` | `seo.md` |
 | `generate_social` | `02-social-media.md` | `{{shownotes}}` ← `shownotes.md` | `social.md` |
 
-`generate_social` starts only after `generate_shownotes` is done. After each subagent returns, check the output file exists and is not empty; for `seo.md` also check `seo.sh "YouTube Titel" seo.md` and `seo.sh "Meta-Description" seo.md` print text. If a check fails, retry that subagent once, then fail the step.
+`generate_social` starts only after `generate_shownotes` is done. After each subagent returns, check the output file exists and is not empty; for `seo.md` also check `seo.sh "YouTube Beschreibung" seo.md` and `seo.sh "Meta-Description" seo.md` print text. If a check fails, retry that subagent once, then fail the step.
 
 ### `factcheck`
 Start one subagent with the task: "Follow `<skill dir>/factcheck.md` for the files `shownotes.md` and `social.md` in `<episode folder>`." Check that `factcheck.md` exists afterwards. A fact-check that could not verify things is not a failure.
@@ -75,9 +75,9 @@ Requires `review` to be `in_progress` or `done`; otherwise stop with an error. F
 ### `auphonic_metadata`
 ```
 bash seo.sh "YouTube Beschreibung" seo.md > .youtube-description.txt
-bash auphonic.sh metadata <uuid> "$(bash seo.sh "YouTube Titel" seo.md)" .youtube-description.txt "$(bash seo.sh "YouTube Tags" seo.md)"
+bash auphonic.sh metadata <uuid> "$(bash state.sh field title)" .youtube-description.txt "$(bash seo.sh "YouTube Tags" seo.md)"
 ```
-`<uuid>` from `state.sh data auphonic_create uuid`. Fail if title or description is empty.
+`<uuid>` from `state.sh data auphonic_create uuid`. The YouTube title is the episode title, never a generated one. Fail if title or description is empty.
 
 ### `auphonic_cover`
 `auphonic.sh cover <uuid> "<image file>"` with the file in this folder whose name starts with `youtube-thumbnail.` if there is one, else the one starting with `cover.` (both picked in the review). Auphonic uses it as the artwork of the audio files and as the YouTube thumbnail. Fail if neither exists.

@@ -69,14 +69,13 @@ enum SEOLabel {
     static let focusKeywords = "Focus Keywords"
     static let ogTitle = "Facebook OG Title"
     static let ogDescription = "Facebook OG Description"
-    static let youtubeTitle = "YouTube Titel"
     static let youtubeDescription = "YouTube Beschreibung"
     static let youtubeTags = "YouTube Tags"
 
     static let all = [titleTag, metaDescription, focusKeywords, ogTitle, ogDescription,
-                      youtubeTitle, youtubeDescription, youtubeTags]
+                      youtubeDescription, youtubeTags]
     /// Read by the skill through `seo.sh` (checks and YouTube metadata).
-    static let skill = [youtubeTitle, youtubeDescription, youtubeTags, metaDescription]
+    static let skill = [youtubeDescription, youtubeTags, metaDescription]
     /// Read by the podflow CLI for Yoast (`internal/targets/wordpress`).
     static let cli = [metaDescription, focusKeywords, titleTag, ogTitle, ogDescription]
 }

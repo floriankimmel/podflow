@@ -44,9 +44,6 @@ Wie wir uns auf den Marathon vorbereiten. Jetzt anhören.
 **Focus Keywords:**
 marathon, training, trainingsplan
 
-**YouTube Titel:**
-Marathon Training: Unser Plan
-
 **YouTube Beschreibung:**
 Erste Zeile.
 
@@ -58,7 +55,7 @@ https://laufendentdecken-podcast.at/371
 **YouTube Tags:**
 laufen, marathon , podcast
 SEO
-check "seo single line" "Marathon Training: Unser Plan" "$(bash "$SCRIPTS/seo.sh" "YouTube Titel" seo.md)"
+check "seo single line" "marathon, training, trainingsplan" "$(bash "$SCRIPTS/seo.sh" "Focus Keywords" seo.md)"
 check "seo multi line" "6" "$(bash "$SCRIPTS/seo.sh" "YouTube Beschreibung" seo.md | wc -l | tr -d ' ')"
 check "seo last line" "https://laufendentdecken-podcast.at/371" "$(bash "$SCRIPTS/seo.sh" "YouTube Beschreibung" seo.md | tail -1)"
 check "seo missing label empty" "" "$(bash "$SCRIPTS/seo.sh" "Gibt es nicht" seo.md)"

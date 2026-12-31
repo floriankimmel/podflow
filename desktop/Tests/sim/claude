@@ -62,17 +62,17 @@ do_generate_shownotes() {
 do_generate_seo() {
   local label
   for label in "Title Tag" "Meta-Description" "Focus Keywords" "Facebook OG Title" "Facebook OG Description" \
-    "YouTube Titel" "YouTube Beschreibung" "YouTube Tags"; do
+    "YouTube Beschreibung" "YouTube Tags"; do
     printf '**%s:**\nSimuliert %s\n\n' "$label" "$label"
   done > seo.md
-  [ -n "$(bash "$S/seo.sh" "YouTube Titel" seo.md)" ] && [ -n "$(bash "$S/seo.sh" "Meta-Description" seo.md)" ]
+  [ -n "$(bash "$S/seo.sh" "YouTube Beschreibung" seo.md)" ] && [ -n "$(bash "$S/seo.sh" "Meta-Description" seo.md)" ]
 }
 do_generate_social() { printf '## Discord\nNeue Folge!\n\n## Instagram\nJetzt anhören.\n' > social.md; }
 do_factcheck() { echo "Simulation: nichts geprüft." > factcheck.md; }
 do_review() { :; }
 do_auphonic_metadata() {
   bash "$S/seo.sh" "YouTube Beschreibung" seo.md > .youtube-description.txt &&
-    auphonic metadata "$(uuid)" "$(bash "$S/seo.sh" "YouTube Titel" seo.md)" .youtube-description.txt \
+    auphonic metadata "$(uuid)" "$(state field title)" .youtube-description.txt \
       "$(bash "$S/seo.sh" "YouTube Tags" seo.md)"
 }
 do_auphonic_cover() {

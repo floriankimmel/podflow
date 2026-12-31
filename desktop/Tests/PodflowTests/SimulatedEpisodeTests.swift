@@ -45,6 +45,10 @@ final class SimulatedEpisodeTests: XCTestCase {
         let before = online
         XCTAssertEqual(online.wordpress["status"] as? String, "future")
         XCTAssertEqual(online.podlove["title"] as? String, "LEP#501 - Simulation 501")
+        // YouTube gets the episode title, not a generated one.
+        let metadata = try await production("501")["metadata"] as? [String: Any]
+        XCTAssertEqual(metadata?["title"] as? String, "Simulation 501")
+        XCTAssertEqual(metadata?["summary"] as? String, "Simuliert YouTube Beschreibung")
         XCTAssertTrue((online.wordpress["content"] as? String ?? "").contains("youtube.com/watch?v=sim"))
         XCTAssertEqual(online.featured, try hash(square))
         XCTAssertEqual(online.cover, try hash(wide))
