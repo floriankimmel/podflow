@@ -4,7 +4,6 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"time"
 
@@ -18,10 +17,15 @@ import (
 // uploads larger than a few KB to proftpd abort with 426 or stall until the
 // server's TimeoutStalled.
 func dial(ftpConfig config.FTP) (*ftp.ServerConn, error) {
+	rootCAs, err := ftpRootCAs()
+	if err != nil {
+		return nil, err
+	}
 	return ftp.Dial(ftpConfig.Host+":"+ftpConfig.Port,
 		ftp.DialWithTimeout(5*time.Second),
 		ftp.DialWithExplicitTLS(&tls.Config{ //nolint:gosec // G402: TLS 1.3 breaks uploads, see above
 			ServerName: ftpConfig.Host,
+			RootCAs:    rootCAs,
 			MinVersion: tls.VersionTLS12,
 			MaxVersion: tls.VersionTLS12,
 		}))
@@ -33,7 +37,7 @@ func FtpDownload(step config.Step) error {
 
 	c, err := dial(ftpConfig)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	err = c.Login(ftpConfig.Username, ftpConfig.Password)
@@ -79,7 +83,7 @@ func FtpUpload(step config.Step) error {
 
 	c, err := dial(ftpConfig)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	fmt.Printf("  Uploading to %s", ftpConfig.Host)
@@ -123,7 +127,7 @@ func FtpDelete(step config.Step) error {
 
 	c, err := dial(ftpConfig)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	fmt.Printf("  Delete files from %s", ftpConfig.Host)
